@@ -37,7 +37,8 @@ Yeni geliştiricilerin ve sistem entegratörlerinin şartnameyi aşağıdaki sı
                  │
 [Seviye 3: Sistem Çapında Servisler]
        ├── DOC-ICD-NET-003 : Ağ Yönetimi (SYSTEM Servisi, PING/PONG, Heartbeat)
-       └── DOC-ICD-DIAG-004: Hata ve Arıza Yönetimi (DIAGNOSTIC Servisi, DTC Kodları)
+       ├── DOC-ICD-DIAG-004: Hata ve Arıza Yönetimi (DIAGNOSTIC Servisi, DTC Kodları)
+       └── DOC-ICD-SRV-CAL-013: Kalibrasyon Servisi (CALIBRATION Servisi, Rutinler, NVS)
                  │
 [Seviye 4: Fonksiyonel Düğümler ve Servisler]
        ├── DOC-ICD-NODE-TRAC-008 : Çekiş (Traction) Sistemi Alt Sistemi
@@ -63,6 +64,7 @@ Yeni geliştiricilerin ve sistem entegratörlerinin şartnameyi aşağıdaki sı
 | **`DOC-ICD-NODE-BRK-010`** | [ICD_Brake.pdf](ICD_Brake.pdf) | Elektronik frenleme düğümü (`0x12`) ve servisi (`0x03`): Fren basıncı, acil frenleme (EBS), aktüatör durumu. |
 | **`DOC-ICD-SRV-LGHT-011`** | [ICD_Lighting.pdf](ICD_Lighting.pdf) | Aydınlatma servisi (`0x08`). Doğrudan Ana Araç Beyni (`DEOS_NODE_MAIN_STM32` / `0x03`) üzerinde koşan fonksiyonel servistir. |
 | **`DOC-ICD-NODE-BMS-012`** | [ICD_BMS.pdf](ICD_BMS.pdf) | Batarya yönetim düğümleri (`0x20` Main, `0x21` Aux) ve servisi (`0x04`): Hücre voltajları, akım, sıcaklık, SOC/SOH, kontaktör kontrolü. |
+| **`DOC-ICD-SRV-CAL-013`** | [ICD_Calibration.pdf](ICD_Calibration.pdf) | Kalibrasyon servisi (`0x05`): Global `CALIBRATING` durum kuralı, wire payload yapıları, rutin kayıt defteri, durum makinesi, `0x0800+` arıza kodları ve NVS depolama. |
 
 ---
 

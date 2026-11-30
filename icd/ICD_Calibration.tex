@@ -1,0 +1,205 @@
+\documentclass[a4paper,10pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\usepackage{amsmath}
+
+\geometry{
+    a4paper,
+    top=1.8cm,
+    bottom=1.8cm,
+    left=1.8cm,
+    right=1.8cm
+}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\renewcommand{\arraystretch}{1.18}
+
+\newcommand{\hex}[1]{\texttt{0x#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{\textbf{DEOS Calibration Service ICD}\\
+\large Sürüm 1.2 -- Kalibrasyon Servisi (\hex{05}) ve Araç Geneli Kalibrasyon Mimarisi}
+\author{\textbf{Emir Arkalı} (\href{mailto:emirarkali07@gmail.com}{emirarkali07@gmail.com})\\DEOS -- Dokuz Eylül Otonom Sistemler}
+\date{İlk Yayın: 30 Kasım 2026 \quad | \quad Son Revizyon: 30 Kasım 2026}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{ll lX}
+\toprule
+\textbf{Doküman Tipi:} & Interface Control Document (ICD) & \textbf{Doküman Kodu:} & \code{DOC-ICD-SRV-CAL-013} \\
+\textbf{Doküman Sürümü:} & Sürüm 1.2 & \textbf{Protokol Sürümü:} & v1.2 (\hex{12}) -- Medya Bağımsız \\
+\textbf{Yazar:} & Emir Arkalı (\texttt{emirarkali07@gmail.com}) & \textbf{Son Değiştiren:} & Emir Arkalı \\
+\textbf{İlk Yayın Tarihi:} & 30 Kasım 2026 & \textbf{Son Revizyon Tarihi:} & 30 Kasım 2026 \\
+\textbf{Durum:} & Yürürlükte / Onaylandı & \textbf{Taşıma / Kapsam:} & \code{DEOS\_SERVICE\_CALIBRATION} (\hex{05}) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection*{Doküman Revizyon Geçmişi}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c c l X}
+\toprule
+\textbf{Revizyon} & \textbf{Tarih} & \textbf{Yazar / Değiştiren} & \textbf{Açıklama} \\
+\midrule
+v1.2 & 30 Kasım 2026 & Emir Arkalı & İlk resmi sürüm: Kalibrasyon komut payload'ları, rutin kayıt defteri, durum makinesi, global \code{CALIBRATING} kuralı, NVS kalıcılık ve \hex{0800}+ hata kodları. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\vspace{0.8em}
+
+\section{Kalibrasyon Mimarisi ve Global Durum Kuralı}
+
+DEOS ekosisteminde kalibrasyon işlemleri \code{DEOS\_SERVICE\_CALIBRATION} (\hex{05}) servisi ve \code{DEOS\_PRIO\_CONFIG} (\code{4}) önceliği üzerinden medya bağımsız olarak yürütülür.
+
+\subsection{Global \code{DEOS\_STATE\_CALIBRATING} (\hex{04}) Kuralı}
+DEOS ağında tek bir global durum otoritesi vardır: \code{DEOS\_NODE\_MAIN\_STM32} (\hex{03}).
+\begin{itemize}
+    \item Hiçbir alt düğüm kendi başına \code{DEOS\_STATE\_CALIBRATING} durumuna geçemez; \code{NetworkMonitor} global durumdan sapan düğümleri geri zorlar.
+    \item Kalibrasyon oturumu başlatılırken \code{MAIN\_STM32}, ön koşulları doğruladıktan sonra tüm ağa \code{DEOS\_NODE\_GLOBAL\_BROADCAST} (\hex{FF}) ile \code{SET\_STATE(DEOS\_STATE\_CALIBRATING)} yayınlar.
+    \item \code{CALIBRATING} durumuna yalnızca \code{DEOS\_STATE\_STANDBY} (\hex{01}) durumundan geçilebilir. \code{ACTIVE}, \code{READY}, \code{SAFE} veya \code{FAULT} durumlarında gelen \code{CAL\_START} istekleri \code{DEOS\_RESULT\_NOT\_ALLOWED} (\hex{04}) ile reddedilir.
+    \item Kalibrasyon sırasında fiziksel E-STOP basılırsa veya kritik arıza oluşursa \code{MAIN\_STM32} aktif kalibrasyonu derhal iptal eder (\code{CAL\_ABORT}) ve tüm sistemi \code{DEOS\_STATE\_SAFE} (\hex{05}) durumuna geçirir.
+\end{itemize}
+
+\section{Komut Kayıt Defteri (\code{DEOS\_SERVICE\_CALIBRATION = 0x05})}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c l c c X}
+\toprule
+\textbf{Cmd ID} & \textbf{Sembol} & \textbf{Sınıf} & \textbf{Payload} & \textbf{Görev} \\
+\midrule
+\hex{01} & \code{DEOS\_CMD\_CAL\_START} & \code{REQUEST} & 8 B & Hedef düğümde (veya \code{MAIN\_STM32} üzerinde \code{ALL\_AUTO}) belirtilen kalibrasyon rutinini başlatır. \\
+\hex{02} & \code{DEOS\_CMD\_CAL\_ABORT} & \code{REQUEST} & 0 B & Aktif kalibrasyonu güvenli biçimde durdurur; geçici ölçümleri uygularmaz. \\
+\hex{03} & \code{DEOS\_CMD\_CAL\_GET\_STATUS} & \code{REQUEST} & 0 B & Anlık kalibrasyon durumunu (8 B) döner. \code{SUBSCRIBE} ile periyodik izlenebilir. \\
+\hex{04} & \code{DEOS\_CMD\_CAL\_SAVE\_RESULT} & \code{REQUEST} & 1 B & Tamamlanan kalibrasyon sonucunu kalıcı hafızaya (STM32 dahili Flash / Zephyr NVS) yazar. \\
+\hex{05} & \code{DEOS\_CMD\_CAL\_CLEAR\_RESULT} & \code{REQUEST} & 1 B & Belirtilen rutinin (\hex{00}: tümü) kalıcı hafızadaki kaydını siler. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Tel-Seviyesi (Wire) Payload Yapıları (Little-Endian)}
+
+\subsection{\code{deos\_calibration\_start\_payload} (8 Byte)}
+\begin{center}
+\begin{tabular}{c c c l}
+\toprule
+\textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{Alan} \\
+\midrule
+0 & 1 byte & \code{uint8\_t} & \code{routine\_id} (\code{deos\_cal\_routine\_id\_t}) \\
+1 & 1 byte & \code{uint8\_t} & \code{flags} (\hex{01}: \code{AUTO\_SAVE}, \hex{02}: \code{DRY\_RUN}) \\
+2 & 2 byte & \code{uint16\_t} & \code{timeout\_s} (\code{0} = düğüm varsayılan zaman aşımı) \\
+4 & 4 byte & \code{int32\_t} & \code{arg0} (Rutine özel opsiyonel parametre, örn. 10000 mm) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{\code{deos\_calibration\_status\_payload} (8 Byte)}
+\code{CAL\_GET\_STATUS} yanıtında (\code{RESPONSE}: 1 byte \code{result\_code} + 8 byte payload) veya periyodik \code{STATUS} yayınında taşınır:
+\begin{center}
+\begin{tabular}{c c c l}
+\toprule
+\textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{Alan} \\
+\midrule
+0 & 1 byte & \code{uint8\_t} & \code{cal\_state} (\code{deos\_cal\_state\_t}) \\
+1 & 1 byte & \code{uint8\_t} & \code{active\_routine} (\code{deos\_cal\_routine\_id\_t}) \\
+2 & 1 byte & \code{uint8\_t} & \code{progress\_pct} (\code{0..100}) \\
+3 & 1 byte & \code{uint8\_t} & \code{step\_id} (Rutin içi alt adım indeksi) \\
+4 & 2 byte & \code{uint16\_t} & \code{last\_fault\_id} (Hata varsa \hex{0800}+, yoksa \hex{0000}) \\
+6 & 2 byte & \code{uint16\_t} & \code{valid\_mask} (Geçerli kalıcı kayda sahip rutin bitmask'i) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{\code{deos\_calibration\_save\_payload} (1 Byte)}
+\code{CAL\_SAVE\_RESULT} ve \code{CAL\_CLEAR\_RESULT} komutlarında kullanılır:
+\begin{center}
+\begin{tabular}{c c c l}
+\toprule
+\textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{Alan} \\
+\midrule
+0 & 1 byte & \code{uint8\_t} & \code{routine\_id} (\hex{00}: son tamamlanan / tüm rutinler) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Rutin Kayıt Defteri (\code{deos\_cal\_routine\_id\_t})}
+
+Rutin ID'leri fonksiyonel servis/alt-sistem bazlı bölünmüştür; hangi fiziksel/mantıksal düğümün icra edeceğini paketteki \code{Destination} alanı belirler.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c l l X}
+\toprule
+\textbf{ID} & \textbf{Sembol} & \textbf{Alan} & \textbf{Açıklama} \\
+\midrule
+\hex{00} & \code{DEOS\_CAL\_ROUTINE\_ALL\_AUTO} & Sistem & \code{MAIN\_STM32} orkestratörü: IMU $\rightarrow$ Traction $\rightarrow$ Brake $\rightarrow$ Steering sıralı otomatik kalibrasyonu. \\
+\hex{10} & \code{DEOS\_CAL\_ROUTINE\_TRACTION\_THROTTLE\_ZERO} & Traction & Gaz PWM \%0 iken analog tampon çıkış sıfır ofset ölçümü. \\
+\hex{11} & \code{DEOS\_CAL\_ROUTINE\_TRACTION\_WHEEL\_CIRCUM} & Traction & 10 m test odometrisi ile \code{WHEEL\_CIRCUM\_MM} kalibrasyonu (\code{arg0} = mesafe mm). \\
+\hex{20} & \code{DEOS\_CAL\_ROUTINE\_STEERING\_ZERO\_CENTER} & Steering & Lazerli terazi ile düz konumda mevcut enkoder açısını \code{ZERO\_OFFSET} olarak kaydetme. \\
+\hex{21} & \code{DEOS\_CAL\_ROUTINE\_STEERING\_ENDSTOPS} & Steering & Düşük torkla sol/sağ mekanik dayamalara sürerek \code{MIN\_ANGLE} / \code{MAX\_ANGLE} tespiti. \\
+\hex{30} & \code{DEOS\_CAL\_ROUTINE\_BRAKE\_TARE} & Brake & Kaliper tam açıkken kuvvet/pozisyon darası (\code{MIN\_POSITION}). \\
+\hex{31} & \code{DEOS\_CAL\_ROUTINE\_BRAKE\_KISS\_POINT} & Brake & Akım sıçraması ile balata temas noktası (\code{KISS\_POINT\_OFFSET}) tespiti. \\
+\hex{32} & \code{DEOS\_CAL\_ROUTINE\_BRAKE\_FULL} & Brake & Dara + temas noktası + azami strok tam fren kalibrasyonu. \\
+\hex{40} & \code{DEOS\_CAL\_ROUTINE\_IMU\_STATIC\_BIAS} & Sensors & Araç sabitken $N$ örnek ortalaması ve varyans doğrulaması ile gyro/accel ofseti. \\
+\hex{41} & \code{DEOS\_CAL\_ROUTINE\_IMU\_MAG\_HARD\_IRON} & Sensors & Manyetometre hard-iron eksen ofset taraması. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Kalibrasyon Durumları (\code{deos\_cal\_state\_t})}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c l X}
+\toprule
+\textbf{Değer} & \textbf{Sembol} & \textbf{Açıklama} \\
+\midrule
+\hex{00} & \code{DEOS\_CAL\_STATE\_IDLE} & Aktif kalibrasyon yok. \\
+\hex{01} & \code{DEOS\_CAL\_STATE\_IN\_PROGRESS} & Rutin çalışıyor (\code{progress\_pct} güncellenir). \\
+\hex{02} & \code{DEOS\_CAL\_STATE\_WAITING\_OPERATOR} & İsteğe bağlı operatör onayı / fiziksel hazırlık bekleniyor. \\
+\hex{03} & \code{DEOS\_CAL\_STATE\_COMPLETED\_UNSAVED} & Ölçüm başarıyla bitti, RAM'de hazır; \code{CAL\_SAVE\_RESULT} bekliyor. \\
+\hex{04} & \code{DEOS\_CAL\_STATE\_SAVED} & Sonuç kalıcı hafızaya (NVS) başarıyla yazıldı. \\
+\hex{05} & \code{DEOS\_CAL\_STATE\_ABORTED} & Operatör veya E-STOP ile iptal edildi. \\
+\hex{06} & \code{DEOS\_CAL\_STATE\_FAILED} & Hata ile sonlandı (\code{last\_fault\_id} incelenmelidir). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Kalibrasyon Arıza Kodları (\hex{0800}--\hex{08FF})}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c l c X}
+\toprule
+\textbf{Fault ID} & \textbf{Sembol} & \textbf{Önerilen Seviye} & \textbf{Açıklama} \\
+\midrule
+\hex{0800} & \code{DEOS\_FAULT\_CAL\_PRECONDITION\_FAILED} & WARNING & Ön koşul sağlanmadı (hız $\neq 0$, E-STOP aktif veya yanlış sistem durumu). \\
+\hex{0801} & \code{DEOS\_FAULT\_CAL\_TIMEOUT} & ERROR & Rutin belirlenen \code{timeout\_s} süresi içinde tamamlanamadı. \\
+\hex{0802} & \code{DEOS\_FAULT\_CAL\_SENSOR\_NOISE} & WARNING & Statik ölçüm sırasında aşırı titreşim/hareket tespit edildi. \\
+\hex{0803} & \code{DEOS\_FAULT\_CAL\_ENDSTOP\_NOT\_FOUND} & ERROR & Aktüatör dayama veya balata temas noktası algılanamadı. \\
+\hex{0804} & \code{DEOS\_FAULT\_CAL\_OVERCURRENT} & CRITICAL & Kalibrasyon sırasında aşırı akım nedeniyle motor gücü kesildi. \\
+\hex{0805} & \code{DEOS\_FAULT\_CAL\_STORAGE\_ERROR} & ERROR & STM32 Flash / Zephyr NVS yazma veya silme hatası. \\
+\hex{0806} & \code{DEOS\_FAULT\_CAL\_DATA\_CORRUPT} & ERROR & Açılışta okunan kalibrasyon kaydında CRC/şema uyuşmazlığı. \\
+\hex{0807} & \code{DEOS\_FAULT\_CAL\_UNCALIBRATED} & WARNING & Düğümde geçerli kalıcı kalibrasyon bulunmuyor. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Kalıcı Depolama (Persistence)}
+Her fiziksel STM32 düğümü kendi kalibrasyon parametrelerini dahili Flash üzerindeki \code{storage\_partition} bölümünde Zephyr NVS (\code{CONFIG\_NVS=y}) ile saklar. Her kayıt \code{magic + schema\_version + payload + CRC32} bütünlük doğrulaması taşır.
+
+\end{document}
