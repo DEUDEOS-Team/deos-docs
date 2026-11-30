@@ -636,6 +636,35 @@ typedef enum
 } deos_state_t;
 \end{lstlisting}
 
+\subsection{Durum Geçiş Matrisi ve Güvenlik Kuralları (\code{deos\_state})}
+
+DEOS çekirdeğinde durum geçişleri merkezi \code{deos\_state} motoru tarafından 7$\times$7 geçiş matrisi ile zorunlu kılınır. Aynı duruma geçiş ($X \rightarrow X$) idempotent olarak kabul edilir; \code{INIT} durumuna yalnızca donanım reseti ile girilir.
+
+\begin{center}
+\small
+\begin{tabular}{l c c c c c c c}
+\toprule
+\textbf{Mevcut $\backslash$ Hedef} & \code{INIT} & \code{STANDBY} & \code{READY} & \code{ACTIVE} & \code{CAL} & \code{SAFE} & \code{FAULT} \\
+\midrule
+\code{INIT (0x00)}        & --  & EVET & HAYIR & HAYIR & HAYIR & EVET & EVET \\
+\code{STANDBY (0x01)}     & HAYIR & --  & EVET  & HAYIR & EVET  & EVET & EVET \\
+\code{READY (0x02)}       & HAYIR & EVET & --   & EVET  & HAYIR & EVET & EVET \\
+\code{ACTIVE (0x03)}      & HAYIR & EVET & EVET  & --   & HAYIR & EVET & EVET \\
+\code{CALIBRATING (0x04)} & HAYIR & EVET & HAYIR & HAYIR & --   & EVET & EVET \\
+\code{SAFE (0x05)}        & HAYIR & EVET & HAYIR & HAYIR & HAYIR & --  & EVET \\
+\code{FAULT (0x06)}       & HAYIR & EVET & HAYIR & HAYIR & HAYIR & EVET & --  \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+    \item \textbf{İki Adımlı Sürüş Güvenliği (\code{STANDBY $\rightarrow$ READY $\rightarrow$ ACTIVE}):} Doğrudan \code{STANDBY $\rightarrow$ ACTIVE} yasaktır. \code{STANDBY $\rightarrow$ READY} geçişi operatör onayı gerektirir (\code{DEOS\_NODE\_ROS\_BRIDGE} tarafından tetiklenemez); otonom sürüş yalnızca \code{READY} durumunda başlatılabilir.
+    \item \textbf{\code{SAFE} ve \code{FAULT} Ayrımı:} \code{DEOS\_STATE\_SAFE} fiziksel E-STOP, operatör acil durdurma veya watchdog kaybını; \code{DEOS\_STATE\_FAULT} herhangi bir düğümde \code{DEOS\_FAULT\_SEVERITY\_CRITICAL} arıza yükseltilmesini temsil eder. Her ikisinde de aktüatör gücü derhal kesilir.
+    \item \textbf{Otomatik Acil Yayın (\code{CRITICAL} Fault):} Herhangi bir düğümde \code{CRITICAL} arıza yükseldiğinde çekirdek yerel durumu acil duruma alır ve yalnızca yeni geçişte (spam korumalı) \code{DEOS\_PRIO\_EMERGENCY} ile \code{GLOBAL\_BROADCAST} \code{SET\_STATE} yayınlar.
+    \item \textbf{Kaynak Yetkilendirme (Allowlist) ve Acil İstisna:} Her düğüm normal \code{SET\_STATE} komutlarını yalnızca yapılandırılmış yetkili kaynaklardan kabul eder (uç düğümler varsayılan: \code{MAIN\_STM32}, \code{DIAG\_TOOL}). \code{SAFE} ve \code{FAULT} girişleri herhangi bir geçerli düğümden kabul edilir; çıkış (\code{SAFE/FAULT $\rightarrow$ STANDBY}) için istisna yoktur.
+    \item \textbf{Mandallı (Latched) Kurtarma ve Split-Brain Koruması:} E-STOP mantar düğmesinin geri çekilmesi sistemi otomatik olarak \code{STANDBY}'a döndürmez; aktif kritik arıza kalmadığında yetkili operatör \code{SET\_STATE(STANDBY)} göndermelidir. \code{MAIN\_STM32} üzerindeki \code{NetworkMonitor}, herhangi bir kritik düğümün Heartbeat'te \code{FAULT} veya \code{SAFE} bildirmesi halinde sistemi derhal o acil duruma yükseltir.
+\end{itemize}
+
 \subsection{Mode Enum}
 
 \begin{center}
