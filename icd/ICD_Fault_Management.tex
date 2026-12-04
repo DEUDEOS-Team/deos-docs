@@ -239,6 +239,10 @@ Aşağıdaki fault ID'leri \code{deos-protocol/include/deos/deos\_icd.h} içeris
 \hex{0005} & DEOS\_FAULT\_LOCAL\_STORAGE\_ERROR & Dahili hafıza / NVM erişim hatası \\
 \hex{0006} & DEOS\_FAULT\_ESTOP\_TRIGGERED & Acil durdurma (E-STOP) tetiklendi \\
 \hex{0007} & DEOS\_FAULT\_MEMORY\_ALLOCATION\_FAILED & Dinamik/statik bellek tahsis hatası \\
+\hex{0008} & DEOS\_FAULT\_WATCHDOG\_INIT\_FAILED & Donanım watchdog (IWDG) başlatılamadı \\
+\hex{0009} & DEOS\_FAULT\_ESTOP\_HARDWARE\_FAULT & E-STOP GPIO okuma/donanım hatası (fail-safe) \\
+\hex{000A} & DEOS\_FAULT\_AUTONOMY\_TIMEOUT & ACTIVE modda otonomi (\code{ROS\_BRIDGE}) zaman aşımı \\
+\hex{000B} & DEOS\_FAULT\_STATE\_TRANSITION\_REJECTED & Durum geçişi (\code{SET\_STATE}) kural/kapı nedeniyle reddedildi \\
 \midrule
 \multicolumn{3}{c}{\textbf{Telemetri \& Abonelik Hataları (0x0010 -- 0x001F)}} \\
 \midrule
@@ -255,6 +259,9 @@ Aşağıdaki fault ID'leri \code{deos-protocol/include/deos/deos\_icd.h} içeris
 \hex{0022} & DEOS\_FAULT\_ROUTER\_TRP\_UNAVAILABLE & Hedef hat bağlı değil veya TX kaydı yok \\
 \hex{0023} & DEOS\_FAULT\_ROUTER\_LOOPBACK\_DETECTED & Split Horizon: Paket geldiği hatta geri gönderilmek istendi \\
 \hex{0024} & DEOS\_FAULT\_ROUTER\_QUEUE\_FULL & Router kuyruğu taştı \\
+\hex{0025} & DEOS\_FAULT\_ROUTER\_SOURCE\_SPOOFING & Kaynak kimliği geldiği fiziksel hatla uyuşmuyor (taklit engeli) \\
+\hex{0026} & DEOS\_FAULT\_ROUTER\_ACCESS\_DENIED & Kaynak düğümün rolü ilgili komut/servis için yetkisiz (ACL) \\
+\hex{0027} & DEOS\_FAULT\_ROUTER\_EMERGENCY\_TX\_FAILED & \code{DEOS\_PRIO\_EMERGENCY} acil yayını hedef hatta iletilemedi \\
 \midrule
 \multicolumn{3}{c}{\textbf{Protokol \& Çerçeve Hataları (0x0030 -- 0x003F)}} \\
 \midrule
@@ -274,6 +281,7 @@ Aşağıdaki fault ID'leri \code{deos-protocol/include/deos/deos\_icd.h} içeris
 \hex{0045} & DEOS\_FAULT\_CAN\_TX\_SEND\_FAILED & Zephyr \code{can\_send} başarısız oldu / timeout \\
 \hex{0046} & DEOS\_FAULT\_CAN\_FRAME\_DECODE\_ERR & Gelen CAN frame parse edilemedi \\
 \hex{0047} & DEOS\_FAULT\_CAN\_BUS\_OFF & CAN denetleyici Bus-Off durumunda \\
+\hex{0048} & DEOS\_FAULT\_CAN\_EMERG\_TX\_QUEUE\_FULL & CAN acil (\code{DEOS\_PRIO\_EMERGENCY}) TX kuyruğu doydu \\
 \midrule
 \multicolumn{3}{c}{\textbf{UART / LoRa Taşıyıcı Hataları (0x0060 -- 0x007F)}} \\
 \midrule
@@ -320,6 +328,17 @@ Aşağıdaki fault ID'leri \code{deos-protocol/include/deos/deos\_icd.h} içeris
 \hex{0503} & DEOS\_FAULT\_GW\_FD\_BUS\_OFF & CAN-FD hattı Bus-Off \\
 \hex{0504} & DEOS\_FAULT\_GW\_INVALID\_FRAME & Geçersiz BMS çerçevesi \\
 \hex{0505} & DEOS\_FAULT\_GW\_PROTOCOL\_ERROR & BMS protokol / CRC hatası \\
+\midrule
+\multicolumn{3}{c}{\textbf{Kalibrasyon (Calibration) Hataları (0x0800 -- 0x08FF)}} \\
+\midrule
+\hex{0800} & DEOS\_FAULT\_CAL\_PRECONDITION\_FAILED & Kalibrasyon ön koşulları sağlanmadı \\
+\hex{0801} & DEOS\_FAULT\_CAL\_TIMEOUT & Kalibrasyon rutini zaman aşımına uğradı \\
+\hex{0802} & DEOS\_FAULT\_CAL\_SENSOR\_NOISE & Kalibrasyon sırasında aşırı sensör gürültüsü \\
+\hex{0803} & DEOS\_FAULT\_CAL\_ENDSTOP\_NOT\_FOUND & Mekanik son nokta (endstop) tespit edilemedi \\
+\hex{0804} & DEOS\_FAULT\_CAL\_OVERCURRENT & Kalibrasyon sırasında aşırı akım \\
+\hex{0805} & DEOS\_FAULT\_CAL\_STORAGE\_ERROR & Kalibrasyon verisi kalıcı hafızaya (NVS) yazılamadı \\
+\hex{0806} & DEOS\_FAULT\_CAL\_DATA\_CORRUPT & Kayıtlı kalibrasyon verisi CRC/bütünlük doğrulamasından geçemedi \\
+\hex{0807} & DEOS\_FAULT\_CAL\_UNCALIBRATED & Düğüm henüz kalibre edilmemiş \\
 \bottomrule
 \end{longtable}
 \end{center}
@@ -347,6 +366,9 @@ Router altyapısı paketlerin çoklu taşıyıcı hatlar (CAN-FD, UART/LoRa, Eth
     \item \textbf{0x0022 -- Router TRP Unavailable}: Yönlendirilmek istenen taşıyıcı hat (transport) başlatılmamış, kopmuş veya iletim callback'i bulunmuyorsa üretilir.
     \item \textbf{0x0023 -- Router Loopback Detected (Split Horizon)}: Bir paket geldiği fiziksel hatta geri yönlendirilmeye çalışıldığında döngü oluşmasını engellemek amacıyla paket düşürülür ve Split Horizon ihlali olarak kaydedilir.
     \item \textbf{0x0024 -- Router Queue Full}: Taşıyıcı katmanlara iletilmek üzere kuyruğa alınan paket sayısı kuyruk derinliğini aştığında üretilir.
+    \item \textbf{0x0025 -- Router Source Spoofing}: Gelen çerçevenin \code{source} alanı, geldiği fiziksel taşıyıcı hat (\code{incoming\_transport}) için tanımlı kaynak kimliğiyle uyuşmadığında (ör. yerel/hosted düğüm veya farklı hat kimliği taklidi) üretilir ve paket yönlendirilmeden düşürülür.
+    \item \textbf{0x0026 -- Router Access Denied}: Kaynak düğüm fiziksel hat doğrulamasından geçse dahi, rolü talep ettiği komut veya servis (\code{CLEAR\_FAULTS}, \code{CALIBRATION}, \code{CONFIG}, aktüatör komutları vb.) için yetkili değilse üretilir ve paket düşürülür.
+    \item \textbf{0x0027 -- Router Emergency TX Failed}: \code{DEOS\_PRIO\_EMERGENCY} önceliğine sahip acil bir yayın hedef taşıyıcı hatta aktarılırken taşıyıcı katman hata kodu döndürdüğünde üretilir.
 \end{itemize}
 
 \subsubsection{Taşıyıcı Katmanları (CAN-FD, LoRa, Ethernet) Hata Kodları Ayrıntıları}
@@ -357,6 +379,7 @@ Fiziksel hat sürücüleri ve haberleşme çevre birimlerinde meydana gelen dona
     \item \textbf{0x0040 -- CAN Dev Not Ready}: Device tree üzerinde tanımlı CAN controller aygıtı Zephyr tarafından başlatılamadığında üretilir.
     \item \textbf{0x0045 -- CAN TX Send Failed}: \code{can\_send()} çağrısı donanımsal meşguliyet (örn. \code{-EBUSY}), zaman aşımı veya hattaki ACK eksikliği nedeniyle başarısız olduğunda üretilir.
     \item \textbf{0x0047 -- CAN Bus Off}: CAN denetleyicisi aşırı hata sayacı (TEC > 255) nedeniyle donanımsal Bus-Off durumuna geçtiğinde üretilir.
+    \item \textbf{0x0048 -- CAN Emergency TX Queue Full}: CAN-FD taşıyıcısındaki ayrılmış acil (\code{DEOS\_PRIO\_EMERGENCY}) TX kuyruğu doygunluğa ulaştığında üretilir; en güncel acil durumun iletilebilmesi için en eski acil çerçeve tahliye edilir.
     \item \textbf{0x0062 / 0x0065 -- LoRa RX Overflow \& ACK Timeout}: LoRa UART ring buffer taştığında veya teyitli (ACK istenen) RF paketlerine belirlenen timeout süresi içinde cevap alınamadığında üretilir.
     \item \textbf{0x0080 / 0x0085 -- Ethernet Link Down \& Client Disconnected}: Fiziksel kablo bağlantısı koptuğunda veya TCP tabanlı Textual UI / ROS Bridge istemcisi soket bağlantısını sonlandırdığında üretilir.
 \end{itemize}
