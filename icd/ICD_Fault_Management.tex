@@ -308,6 +308,27 @@ Aşağıdaki fault ID'leri \code{deos-protocol/include/deos/deos\_icd.h} içeris
 \hex{00A1} & DEOS\_FAULT\_DISPATCH\_DUPLICATE\_HANDLER & Aynı komut için mükerrer handler kaydı \\
 \hex{00A2} & DEOS\_FAULT\_DISPATCH\_HANDLER\_NOT\_FOUND & Gelen komut için handler tanımlı değil \\
 \midrule
+\multicolumn{3}{c}{\textbf{Gözetleyici, Mod \& Arming Hataları (0x00B0 -- 0x00BF)}} \\
+\midrule
+\hex{00B0} & DEOS\_FAULT\_ECU\_TIMEOUT\_TRACTION & \code{TRACTION} (0x10) heartbeat watchdog zaman aşımı \\
+\hex{00B1} & DEOS\_FAULT\_ECU\_TIMEOUT\_STEERING & \code{STEERING} (0x11) heartbeat watchdog zaman aşımı \\
+\hex{00B2} & DEOS\_FAULT\_ECU\_TIMEOUT\_BRAKE & \code{BRAKE} (0x12) heartbeat watchdog zaman aşımı \\
+\hex{00B3} & DEOS\_FAULT\_ECU\_TIMEOUT\_BMS\_MAIN & \code{BMS\_MAIN} (0x20) heartbeat watchdog zaman aşımı \\
+\hex{00B4} & DEOS\_FAULT\_ECU\_TIMEOUT\_BMS\_AUX & \code{BMS\_AUX} (0x21) heartbeat watchdog zaman aşımı \\
+\hex{00B5} & DEOS\_FAULT\_AUTONOMY\_LINK\_ABSENT & \code{MANUAL}/pasif modda \code{ROS\_BRIDGE} bağlantısı yok (non-critical) \\
+\hex{00B6} & DEOS\_FAULT\_AUTONOMY\_CMD\_IN\_MANUAL & \code{MANUAL} modda \code{ROS\_BRIDGE} kontrol komutu geldi (uyarı) \\
+\hex{00B7} & DEOS\_FAULT\_ARMING\_BLOCKED\_ECU\_NOT\_READY & \code{STANDBY -> READY} hazır olmayan kritik ECU nedeniyle reddedildi \\
+\midrule
+\multicolumn{3}{c}{\textbf{Traction Hataları (0x0100 -- 0x01FF)}} \\
+\midrule
+\hex{0100} & DEOS\_FAULT\_TRACTION\_CMD\_TIMEOUT & \code{ACTIVE} modda tahrik hız/tork komutu zaman aşımı \\
+\hex{0101} & DEOS\_FAULT\_TRACTION\_INVERTER\_FAULT & Motor sürücü / inverter donanım arızası \\
+\hex{0102} & DEOS\_FAULT\_TRACTION\_OVERCURRENT & Tahrik motoru aşırı akım sınırını aştı \\
+\hex{0103} & DEOS\_FAULT\_TRACTION\_MOTOR\_OVERTEMP & Tahrik motoru aşırı sıcaklık \\
+\hex{0104} & DEOS\_FAULT\_TRACTION\_INVERTER\_OVERTEMP & İnverter / sürücü aşırı sıcaklık \\
+\hex{0105} & DEOS\_FAULT\_TRACTION\_SPEED\_SENSOR\_FAULT & Tekerlek/motor hız sensörü arızası \\
+\hex{0106} & DEOS\_FAULT\_TRACTION\_GEAR\_MISMATCH & İstenen vites ile fiziksel hareket durumu uyumsuz \\
+\midrule
 \multicolumn{3}{c}{\textbf{Steering Hataları (0x0200 -- 0x02FF)}} \\
 \midrule
 \hex{0200} & DEOS\_FAULT\_STEERING\_ENCODER\_NOT\_READY & Direksiyon enkoderi (QDEC) başlatılamadı veya hazır değil \\
@@ -316,6 +337,15 @@ Aşağıdaki fault ID'leri \code{deos-protocol/include/deos/deos\_icd.h} içeris
 \hex{0203} & DEOS\_FAULT\_STEERING\_CMD\_TIMEOUT & \code{ACTIVE}/\code{READY} durumunda direksiyon komut zaman aşımı \\
 \hex{0204} & DEOS\_FAULT\_STEERING\_MOTOR\_NOT\_READY & Direksiyon motor sürücüsü başlatılamadı veya hazır değil \\
 \hex{0205} & DEOS\_FAULT\_STEERING\_OVERCURRENT & Direksiyon motoru aşırı akım sınırını aştı \\
+\midrule
+\multicolumn{3}{c}{\textbf{Brake Hataları (0x0300 -- 0x03FF)}} \\
+\midrule
+\hex{0300} & DEOS\_FAULT\_BRAKE\_CMD\_TIMEOUT & \code{ACTIVE} modda fren komutu zaman aşımı \\
+\hex{0301} & DEOS\_FAULT\_BRAKE\_PRESSURE\_SENSOR\_FAULT & Hidrolik fren basınç sensörü kopuk/arızalı \\
+\hex{0302} & DEOS\_FAULT\_BRAKE\_ACTUATOR\_STALL & Fren aktüatörü sıkıştı veya hedef basınca ulaşamadı \\
+\hex{0303} & DEOS\_FAULT\_BRAKE\_OVERCURRENT & Fren aktüatörü aşırı akım sınırını aştı \\
+\hex{0304} & DEOS\_FAULT\_BRAKE\_ENDSTOP\_FAULT & Fren mekanik limit/endstop sensörü arızalı \\
+\hex{0305} & DEOS\_FAULT\_BRAKE\_LOW\_PRESSURE & Fren hattı basıncı güvenli eşiğin altında \\
 \midrule
 \multicolumn{3}{c}{\textbf{BMS Hataları (0x0400 -- 0x04FF)}} \\
 \midrule
@@ -337,6 +367,20 @@ Aşağıdaki fault ID'leri \code{deos-protocol/include/deos/deos\_icd.h} içeris
 \hex{0503} & DEOS\_FAULT\_GW\_FD\_BUS\_OFF & CAN-FD hattı Bus-Off \\
 \hex{0504} & DEOS\_FAULT\_GW\_INVALID\_FRAME & Geçersiz BMS çerçevesi \\
 \hex{0505} & DEOS\_FAULT\_GW\_PROTOCOL\_ERROR & BMS protokol / CRC hatası \\
+\midrule
+\multicolumn{3}{c}{\textbf{Sensör / IMU Hataları (0x0600 -- 0x06FF)}} \\
+\midrule
+\hex{0600} & DEOS\_FAULT\_IMU\_I2C\_BUS\_ERROR & IMU I2C donanımı hazır değil veya SCL/SDA kilitli (timeout) \\
+\hex{0601} & DEOS\_FAULT\_IMU\_ACCEL\_NOT\_FOUND & ADXL345 (\hex{53}) NACK veya yanlış \code{DEVID} \\
+\hex{0602} & DEOS\_FAULT\_IMU\_GYRO\_NOT\_FOUND & ITG3205 (\hex{68}) NACK veya yanlış \code{WHO\_AM\_I} \\
+\hex{0603} & DEOS\_FAULT\_IMU\_MAG\_NOT\_FOUND & Manyetometre (HMC5883L/QMC5883L) bulunamadı (6-DOF devam) \\
+\hex{0604} & DEOS\_FAULT\_IMU\_READ\_FAILED & Çalışma zamanında IMU veri okuma veya kurtarma başarısız \\
+\midrule
+\multicolumn{3}{c}{\textbf{Aydınlatma (Lighting) Hataları (0x0700 -- 0x07FF)}} \\
+\midrule
+\hex{0700} & DEOS\_FAULT\_LIGHTING\_GPIO\_INIT\_FAILED & Aydınlatma çıkış GPIO/LED donanımı başlatılamadı \\
+\hex{0701} & DEOS\_FAULT\_LIGHTING\_OPEN\_LOAD & Far/sinyal açık devre (kopuk lamba/kablo) \\
+\hex{0702} & DEOS\_FAULT\_LIGHTING\_SHORT\_CIRCUIT & Far/sinyal kısa devre veya aşırı akım \\
 \midrule
 \multicolumn{3}{c}{\textbf{Kalibrasyon (Calibration) Hataları (0x0800 -- 0x08FF)}} \\
 \midrule
