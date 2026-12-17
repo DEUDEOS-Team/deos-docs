@@ -71,7 +71,7 @@ DEOS mimarisinde direksiyon alt sistemi, hem donanımsal/mantıksal bir \textbf{
 \begin{itemize}
     \item \textbf{Mantıksal Düğüm (Node ID):} \code{DEOS\_NODE\_STEERING} (\hex{11})
     \item \textbf{Birincil Fonksiyonel Servis (Service ID):} \code{DEOS\_SERVICE\_STEERING} (\hex{02})
-    \item \textbf{Desteklenen Ortak Servisler:} \code{DEOS\_SERVICE\_SYSTEM} (\hex{00}), \code{DEOS\_SERVICE\_DIAGNOSTIC} (\hex{02})
+    \item \textbf{Desteklenen Ortak Servisler:} \code{DEOS\_SERVICE\_SYSTEM} (\hex{00}), \code{DEOS\_SERVICE\_CALIBRATION} (\hex{05}), \code{DEOS\_SERVICE\_DIAGNOSTIC} (\hex{06})
 \end{itemize}
 
 \subsection{Gerçek Zamanlı Kontrol Komutları (Real-Time RX)}
@@ -130,6 +130,26 @@ MAX\_ANGULAR\_ACC & \hex{0015} & uint16\_t & 0.01 deg/s² & Mekanik dişliyi kor
 SOFT\_STOP\_MARGIN & \hex{0016} & uint16\_t & 0.01 deg & Mekanik dayamaya sert çarpmayı önleyen pay. \\
 MAX\_TRACK\_ERR & \hex{0017} & uint16\_t & 0.01 deg & Takip hatası toleransı; aşılırsa hata verilir. \\
 TRACK\_TIMEOUT\_MS & \hex{0018} & uint16\_t & 1 ms & İzleme hatasının sürdürülebileceği azami süre. \\
+ENCODER\_CPR & \hex{0020} & uint32\_t & 1 count/rev & Motor enkoderi quadrature tur başı sayım değeri (varsayılan yok, GCS/NVS). \\
+GEARBOX\_RATIO & \hex{0021} & float32 & oran & Motor milinden direksiyon miline redüktör çevrim oranı (varsayılan yok, GCS/NVS). \\
+RATIO\_WEIGHT & \hex{0022} & float32 & oran & Doğrusal direksiyon--tekerlek oranı (\code{tyre\_deg = w * sw\_deg}, GCS/NVS). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Direksiyon Hata Kodları (\hex{0200} -- \hex{02FF})}
+Global \code{deos\_fault\_id\_t} kayıt defterinde direksiyon alanına ayrılmış hata kodları (\code{ICD\_Fault\_Management} ile eşzamanlı):
+\begin{center}
+\begin{tabularx}{\textwidth}{c >{\ttfamily\small}l X}
+\toprule
+\textbf{Fault ID} & \normalfont\textbf{Sembol} & \textbf{Açıklama} \\
+\midrule
+\hex{0200} & DEOS\_FAULT\_STEERING\_ENCODER\_NOT\_READY & Direksiyon enkoderi (QDEC) başlatılamadı veya okuma hatası veriyor. \\
+\hex{0201} & DEOS\_FAULT\_STEERING\_HALL\_NOT\_READY & Hall merkez-sıfır sensörü hazır değil veya okuma hatası veriyor. \\
+\hex{0202} & DEOS\_FAULT\_STEERING\_CPR\_MISMATCH & Çalışma zamanı \code{ENCODER\_CPR} değeri donanım/Devicetree CPR ile uyuşmuyor. \\
+\hex{0203} & DEOS\_FAULT\_STEERING\_CMD\_TIMEOUT & \code{ACTIVE}/\code{READY} durumunda direksiyon komut zaman aşımı oluştu. \\
+\hex{0204} & DEOS\_FAULT\_STEERING\_MOTOR\_NOT\_READY & Direksiyon motor sürücüsü başlatılamadı veya hazır değil. \\
+\hex{0205} & DEOS\_FAULT\_STEERING\_OVERCURRENT & Direksiyon motoru yapılandırılmış akım sınırını aştı. \\
 \bottomrule
 \end{tabularx}
 \end{center}

@@ -308,6 +308,15 @@ Aşağıdaki fault ID'leri \code{deos-protocol/include/deos/deos\_icd.h} içeris
 \hex{00A1} & DEOS\_FAULT\_DISPATCH\_DUPLICATE\_HANDLER & Aynı komut için mükerrer handler kaydı \\
 \hex{00A2} & DEOS\_FAULT\_DISPATCH\_HANDLER\_NOT\_FOUND & Gelen komut için handler tanımlı değil \\
 \midrule
+\multicolumn{3}{c}{\textbf{Steering Hataları (0x0200 -- 0x02FF)}} \\
+\midrule
+\hex{0200} & DEOS\_FAULT\_STEERING\_ENCODER\_NOT\_READY & Direksiyon enkoderi (QDEC) başlatılamadı veya hazır değil \\
+\hex{0201} & DEOS\_FAULT\_STEERING\_HALL\_NOT\_READY & Hall merkez-sıfır sensörü başlatılamadı veya hazır değil \\
+\hex{0202} & DEOS\_FAULT\_STEERING\_CPR\_MISMATCH & Yapılandırılan \code{ENCODER\_CPR} ile donanım/Devicetree CPR uyuşmuyor \\
+\hex{0203} & DEOS\_FAULT\_STEERING\_CMD\_TIMEOUT & \code{ACTIVE}/\code{READY} durumunda direksiyon komut zaman aşımı \\
+\hex{0204} & DEOS\_FAULT\_STEERING\_MOTOR\_NOT\_READY & Direksiyon motor sürücüsü başlatılamadı veya hazır değil \\
+\hex{0205} & DEOS\_FAULT\_STEERING\_OVERCURRENT & Direksiyon motoru aşırı akım sınırını aştı \\
+\midrule
 \multicolumn{3}{c}{\textbf{BMS Hataları (0x0400 -- 0x04FF)}} \\
 \midrule
 \hex{0400} & DEOS\_FAULT\_BMS\_PACK\_OVERVOLTAGE & Batarya paketi aşırı voltaj \\
