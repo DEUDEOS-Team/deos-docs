@@ -291,6 +291,8 @@ Aşağıdaki fault ID'leri \code{deos-protocol/include/deos/deos\_icd.h} içeris
 \hex{0063} & DEOS\_FAULT\_LORA\_CRC\_MISMATCH & Havadan gelen paketin CRC'si hatalı \\
 \hex{0064} & DEOS\_FAULT\_LORA\_FRAME\_MALFORMED & Havadan gelen paket başlığı bozuk \\
 \hex{0065} & DEOS\_FAULT\_LORA\_ACK\_TIMEOUT & ACK beklenen pakete yanıt gelmedi \\
+\hex{0066} & DEOS\_FAULT\_LORA\_UART\_HW\_ERR & LoRa UART donanım hatası (overrun/framing/parity/noise) \\
+\hex{0067} & DEOS\_FAULT\_LORA\_AUX\_NOT\_READY & LoRa modül AUX pini hazır değil veya tanımsız \\
 \midrule
 \multicolumn{3}{c}{\textbf{Ethernet / Network Taşıyıcı Hataları (0x0080 -- 0x009F)}} \\
 \midrule
@@ -301,6 +303,7 @@ Aşağıdaki fault ID'leri \code{deos-protocol/include/deos/deos\_icd.h} içeris
 \hex{0084} & DEOS\_FAULT\_ETH\_TX\_SEND\_FAILED & Socket send/sendto hatası \\
 \hex{0085} & DEOS\_FAULT\_ETH\_CLIENT\_DISCONNECTED & Bağlı UI / ROS Bridge istemcisi koptu \\
 \hex{0086} & DEOS\_FAULT\_ETH\_FRAME\_DECODE\_ERR & Gelen Ethernet çerçevesi bozuk \\
+\hex{0087} & DEOS\_FAULT\_ETH\_RX\_RECV\_FAILED & Ethernet UDP soket \code{recv} hatası \\
 \midrule
 \multicolumn{3}{c}{\textbf{Dağıtıcı (Dispatcher) Hataları (0x00A0 -- 0x00AF)}} \\
 \midrule
@@ -318,6 +321,10 @@ Aşağıdaki fault ID'leri \code{deos-protocol/include/deos/deos\_icd.h} içeris
 \hex{00B5} & DEOS\_FAULT\_AUTONOMY\_LINK\_ABSENT & \code{MANUAL}/pasif modda \code{ROS\_BRIDGE} bağlantısı yok (non-critical) \\
 \hex{00B6} & DEOS\_FAULT\_AUTONOMY\_CMD\_IN\_MANUAL & \code{MANUAL} modda \code{ROS\_BRIDGE} kontrol komutu geldi (uyarı) \\
 \hex{00B7} & DEOS\_FAULT\_ARMING\_BLOCKED\_ECU\_NOT\_READY & \code{STANDBY -> READY} hazır olmayan kritik ECU nedeniyle reddedildi \\
+\hex{00B8} & DEOS\_FAULT\_REMOTE\_ECU\_FAULT\_ESCALATION & Uzak bir ECU \code{FAULT} bildirdiği için sistem \code{FAULT} durumuna çekildi \\
+\hex{00B9} & DEOS\_FAULT\_REMOTE\_ESTOP\_ESCALATION & Uzak E-STOP sahibi ECU \code{SAFE} bildirdiği için sistem \code{SAFE} durumuna çekildi \\
+\hex{00BA} & DEOS\_FAULT\_ECU\_SUBSCRIBE\_REJECTED & Kritik ECU \code{HEARTBEAT} abonelik isteğini reddetti \\
+\hex{00BB} & DEOS\_FAULT\_MODE\_CHANGE\_REJECTED & \code{SET\_MODE} isteği geçersiz durum, yetki veya parametre nedeniyle reddedildi \\
 \midrule
 \multicolumn{3}{c}{\textbf{Traction Hataları (0x0100 -- 0x01FF)}} \\
 \midrule
