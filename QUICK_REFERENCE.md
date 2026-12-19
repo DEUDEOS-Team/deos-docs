@@ -39,7 +39,7 @@ Bu doküman; **Firmware (STM32)**, **Otonom Sürüş (ROS 2)**, **Yer Kontrol İ
 | `0x03` | `DEOS_SERVICE_BRAKE` | Fren basıncı, park freni, prefill, aktüatör pozisyonu |
 | `0x04` | `DEOS_SERVICE_BMS` | Paket durumu, hücre voltajları, sıcaklıklar, balans durumu |
 | `0x05` | `DEOS_SERVICE_CALIBRATION` | Kalibrasyon rutinleri (`START`/`ABORT`/`GET_STATUS`/`SAVE`/`CLEAR`) |
-| `0x06` | `DEOS_SERVICE_DIAGNOSTIC` | `GET_HEALTH (0x01)`, `GET_FAULTS (0x02)`, `CLEAR_FAULTS (0x03)`, `GET_NET_STATS (0x04)` |
+| `0x06` | `DEOS_SERVICE_DIAGNOSTIC` | `GET_HEALTH (0x01)`, `GET_FAULTS (0x02)`, `CLEAR_FAULTS (0x03)`, `GET_NET_STATS (0x04)`, `FAULT_EVENT (0x05)` |
 | `0x07` | `DEOS_SERVICE_SENSORS` | IMU 9-eksen ivme/jiro/manyetometre (`IMU_DATA = 0x01`) |
 | `0x08` | `DEOS_SERVICE_LIGHTING` | Farlar, sinyaller, fren lambası (Hedef: `DEOS_NODE_MAIN_STM32`) |
 
@@ -117,9 +117,10 @@ Takımlar arasında birim karmaşasını (örn: radyan mı derece mi, m/s mi km/
    * DEOS protokolü saf unicast (`src -> dst`) çalışır; `0x00` ve `0xFE..0xFF` rezerve hedef adresleri `deos_send()` ve `deos_router` tarafından doğrudan reddedilir.
    * STM32 Router, bir arayüzden (örn. LoRa) aldığı paketi **asla aynı arayüze geri basmaz** (`DEOS_FAULT_ROUTER_LOOPBACK_DETECTED`).
    * *Test Tuzağı:* Yer İstasyonundan (`0x02`) ağ testi yaparken hedef adrese `0x02` yazmayın; test için `DEOS_NODE_MAIN_STM32` (`0x03`) hedefine PING atın.
-2. **Merkezi Unicast Durum & Acil Durum Dağıtımı:**
+2. **Unicast Durum, Doğrudan Acil Yayılım & `FAULT_EVENT`:**
    * **Açılış Heartbeat:** Uç düğümler açılış `STANDBY` heartbeat'ini doğrudan `DEOS_NODE_MAIN_STM32` (`0x03`) hedefine unicast gönderir.
-   * **E-STOP / Sistem Geneli `SET_STATE`:** `MAIN_STM32`, hedef düğüm listesine (`BMS_MAIN`, `BMS_AUX`, `BMS_GATEWAY`, `TRACTION`, `BRAKE`, `STEERING`, yerel `IMU`, `ROS_BRIDGE`, `GROUND_CONTROL`) tekil unicast `SET_STATE` dağıtır; herhangi bir uç düğüm `CRITICAL` arıza üretirse acil `DEOS_PRIO_EMERGENCY` unicast ile `MAIN_STM32`'ye tırmandırır.
+   * **E-STOP / Sistem Geneli `SET_STATE`:** Operatör veya `MAIN_STM32` kaynaklı geçişlerde `MAIN_STM32`, `vehicle/topology.h` içindeki tüm `DEOS_VEHICLE_SAFETY_NODES` ve `DEOS_VEHICLE_EXTERNAL_PEERS` hedeflerine tekil unicast `SET_STATE` dağıtır. Herhangi bir uç ECU `CRITICAL` arıza üretirse doğrudan tüm `DEOS_VEHICLE_SAFETY_NODES` düğümlerine `DEOS_PRIO_EMERGENCY` unicast `SET_STATE(FAULT)` basar; `MAIN_STM32` ise CAN'a çift gönderim yapmadan `REMOTE_ECU_FAULT_ESCALATION` kaydedip dış düğümlere (`ROS_BRIDGE`, `GROUND_CONTROL`) bildirir.
+   * **Otomatik `FAULT_EVENT (0x05)`:** Herhangi bir düğümde `ERROR` veya `CRITICAL` arıza ilk kez açıldığında (`edge-triggered`), `DEOS_CLASS_EVENT` sınıfıyla tek 10 B paket (`END_OF_LIST` yok) `DEOS_VEHICLE_FAULT_EVENT_TARGETS` hedeflerine (`GROUND_CONTROL`) itilir.
 3. **Zorunlu `GET_NODE_INFO` & `GET_NET_STATS`:**
    * Her birincil, hosted ve harici düğüm unicast `GET_NODE_INFO (0x06)` yanıtlamak zorundadır.
    * Tüm `deos_core` düğümleri `DIAGNOSTIC / GET_NET_STATS (0x04)` ile kayıtlı hatlarının RX/TX/drop/CRC sayaçlarını 30 B Little-Endian yanıtla verir (kayıtlı olmayan hatlar için fault üretmeden `DEOS_RESULT_UNSUPPORTED` döner).
