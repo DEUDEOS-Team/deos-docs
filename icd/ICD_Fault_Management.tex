@@ -32,9 +32,9 @@
 }
 
 \title{\textbf{DEOS Fault Management \& Diagnostics ICD}\\
-\large Sürüm 1.4 -- DIAGNOSTIC Servisi ve Global Hata Yönetimi}
+\large Sürüm 1.5 -- DIAGNOSTIC Servisi, Global Hata Yönetimi ve Ağ İstatistikleri}
 \author{\textbf{Emir Arkalı} (\href{mailto:emirarkali07@gmail.com}{emirarkali07@gmail.com})\\DEOS -- Dokuz Eylül Otonom Sistemler}
-\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 26 Kasım 2026}
+\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 20 Aralık 2026}
 
 \begin{document}
 
@@ -45,10 +45,10 @@
 \begin{tabularx}{\textwidth}{ll lX}
 \toprule
 \textbf{Doküman Tipi:} & Interface Control Document (ICD) & \textbf{Doküman Kodu:} & \code{DOC-ICD-DIAG-004} \\
-\textbf{Doküman Sürümü:} & Sürüm 1.4 & \textbf{Protokol Sürümü:} & v1.2 (\hex{12}) -- Medya Bağımsız \\
+\textbf{Doküman Sürümü:} & Sürüm 1.5 & \textbf{Protokol Sürümü:} & v1.2 (\hex{12}) -- Medya Bağımsız \\
 \textbf{Yazar:} & Emir Arkalı (\texttt{emirarkali07@gmail.com}) & \textbf{Son Değiştiren:} & Emir Arkalı \\
-\textbf{İlk Yayın Tarihi:} & 28 Eylül 2026 & \textbf{Son Revizyon Tarihi:} & 26 Kasım 2026 \\
-\textbf{Durum:} & Yürürlükte / Onaylandı & \textbf{Taşıma / Kapsam:} & DIAGNOSTIC Servisi (\hex{06}) \& Global Fault Registry \\
+\textbf{İlk Yayın Tarihi:} & 28 Eylül 2026 & \textbf{Son Revizyon Tarihi:} & 20 Aralık 2026 \\
+\textbf{Durum:} & Yürürlükte / Onaylandı & \textbf{Taşıma / Kapsam:} & DIAGNOSTIC Servisi (\hex{06}), Global Fault Registry \& Ağ İstatistikleri \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -66,6 +66,7 @@ v1.1 & 13 Ekim 2026 & Emir Arkalı & Sürüm 1.1 standardizasyonu, kurumsal üst
 v1.2 & 15 Ekim 2026 & Emir Arkalı & Abonelik ve Ağ Yönetimi (Subscription Engine) spesifik hata kodları (\hex{0010}--\hex{0014}) eklendi. \\
 v1.3 & 22 Ekim 2026 & Emir Arkalı & Çekirdek ve taşıyıcı katmanları (Router, Protokol, CAN-FD, LoRa, Ethernet, Dispatcher) hata kodları (\hex{0020}--\hex{00A2}) eklendi. \\
 v1.4 & 26 Kasım 2026 & Emir Arkalı & Protokol v1.2 (\hex{12}) geçişi. Node-specific fault namespace kaldırılıp tek global 16-bit alan bloklu \code{deos\_fault\_id\_t} registry'sine geçildi; tüm tel seviyesi fault sabitleri ve \code{deos\_fault\_name()} SSOT olarak \code{deos-protocol}'e taşındı. \\
+v1.5 & 20 Aralık 2026 & Emir Arkalı & Hat bazlı çalışma zamanı ağ istatistikleri ve \code{DEOS\_CMD\_DIAG\_GET\_NET\_STATS} (\hex{04}) sorgu/cevap sözleşmesi (30 bayt Little-Endian payload, kayıtlı hat filtresi ve \code{UNSUPPORTED} davranışı) eklendi; \hex{0023} Split Horizon re-broadcast koruması güncellendi. \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -93,6 +94,7 @@ Bu doküman;
     \item \texttt{GET\_FAULTS} davranışını,
     \item fault response formatını,
     \item \texttt{CLEAR\_FAULTS} davranışını,
+    \item \texttt{GET\_NET\_STATS} (\hex{04}) hat bazlı ağ istatistikleri sorgulama protokolünü,
     \item global 16-bit domain bloklu fault registry'sini (\code{deos\_fault\_id\_t})
 \end{itemize}
 
@@ -112,15 +114,17 @@ Diagnostic Service ID aşağıdaki gibidir:
 \end{tabular}
 \end{center}
 
-Bu servis altında mevcut fault mekanizması için kullanılan komutlar:
+Bu servis altında kullanılan komutlar (\code{deos\_diagnostic\_command\_t}):
 
 \begin{center}
 \begin{tabular}{c l l}
 \toprule
 \textbf{Command ID} & \textbf{Symbol} & \textbf{Amaç} \\
 \midrule
-0x02 & DEOS\_CMD\_DIAG\_GET\_FAULTS   & Node üzerindeki fault kayıtlarını isteme \\
-0x03 & DEOS\_CMD\_DIAG\_CLEAR\_FAULTS & Node üzerindeki fault kayıtlarını temizleme \\
+0x01 & DEOS\_CMD\_DIAG\_GET\_HEALTH    & Düğüm sağlık özeti sorgulama (ayrılmış) \\
+0x02 & DEOS\_CMD\_DIAG\_GET\_FAULTS    & Node üzerindeki fault kayıtlarını isteme \\
+0x03 & DEOS\_CMD\_DIAG\_CLEAR\_FAULTS  & Node üzerindeki fault kayıtlarını temizleme \\
+0x04 & DEOS\_CMD\_DIAG\_GET\_NET\_STATS & Hat bazlı çalışma zamanı ağ istatistiklerini sorgulama \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -424,7 +428,7 @@ Router altyapısı paketlerin çoklu taşıyıcı hatlar (CAN-FD, UART/LoRa, Eth
     \item \textbf{0x0020 -- Router No Policy}: Düğüm yönlendirme mekanizmasına bir route policy fonksiyonu atanmadığında üretilir.
     \item \textbf{0x0021 -- Router Unmapped Route}: Hedef düğüm adresi rota tablosunda veya yönlendirme politikasında tanımlı değilse paket düşürülür (DROP) ve bu hata tetiklenir.
     \item \textbf{0x0022 -- Router TRP Unavailable}: Yönlendirilmek istenen taşıyıcı hat (transport) başlatılmamış, kopmuş veya iletim callback'i bulunmuyorsa üretilir.
-    \item \textbf{0x0023 -- Router Loopback Detected (Split Horizon)}: Bir paket geldiği fiziksel hatta geri yönlendirilmeye çalışıldığında döngü oluşmasını engellemek amacıyla paket düşürülür ve Split Horizon ihlali olarak kaydedilir.
+    \item \textbf{0x0023 -- Router Loopback Detected (Split Horizon)}: Bir paket geldiği fiziksel hatta geri yönlendirilmeye çalışıldığında veya dışarıdan gelen bir \code{GLOBAL\_BROADCAST} işlenirken yerel bir handler aynı \code{(service, command)} için senkron re-broadcast ürettiğinde döngü/çift yayını engellemek amacıyla paket düşürülür ve Split Horizon ihlali olarak kaydedilir.
     \item \textbf{0x0024 -- Router Queue Full}: Taşıyıcı katmanlara iletilmek üzere kuyruğa alınan paket sayısı kuyruk derinliğini aştığında üretilir.
     \item \textbf{0x0025 -- Router Source Spoofing}: Gelen çerçevenin \code{source} alanı, geldiği fiziksel taşıyıcı hat (\code{incoming\_transport}) için tanımlı kaynak kimliğiyle uyuşmadığında (ör. yerel/hosted düğüm veya farklı hat kimliği taklidi) üretilir ve paket yönlendirilmeden düşürülür.
     \item \textbf{0x0026 -- Router Access Denied}: Kaynak düğüm fiziksel hat doğrulamasından geçse dahi, rolü talep ettiği komut veya servis (\code{CLEAR\_FAULTS}, \code{CALIBRATION}, \code{CONFIG}, aktüatör komutları vb.) için yetkili değilse üretilir ve paket düşürülür.
@@ -441,7 +445,7 @@ Fiziksel hat sürücüleri ve haberleşme çevre birimlerinde meydana gelen dona
     \item \textbf{0x0047 -- CAN Bus Off}: CAN denetleyicisi aşırı hata sayacı (TEC > 255) nedeniyle donanımsal Bus-Off durumuna geçtiğinde üretilir.
     \item \textbf{0x0048 -- CAN Emergency TX Queue Full}: CAN-FD taşıyıcısındaki ayrılmış acil (\code{DEOS\_PRIO\_EMERGENCY}) TX kuyruğu doygunluğa ulaştığında üretilir; en güncel acil durumun iletilebilmesi için en eski acil çerçeve tahliye edilir.
     \item \textbf{0x0062 / 0x0065 -- LoRa RX Overflow \& ACK Timeout}: LoRa UART ring buffer taştığında veya teyitli (ACK istenen) RF paketlerine belirlenen timeout süresi içinde cevap alınamadığında üretilir.
-    \item \textbf{0x0080 / 0x0085 -- Ethernet Link Down \& Client Disconnected}: Fiziksel kablo bağlantısı koptuğunda veya TCP tabanlı Textual UI / ROS Bridge istemcisi soket bağlantısını sonlandırdığında üretilir.
+    \item \textbf{0x0080 / 0x0085 -- Ethernet Link Down \& Client Disconnected}: Fiziksel kablo bağlantısı koptuğunda veya Ethernet ROS 2 Bridge bağlantısı kesildiğinde üretilir.
 \end{itemize}
 
 \subsubsection{Dağıtıcı (Dispatcher) Hata Kodları Ayrıntıları}
@@ -818,6 +822,93 @@ temizler.
 Devam eden fiziksel veya yazılımsal bir hata mevcutsa ilgili
 fault daha sonra yeniden oluşturulabilir.
 
+\section{Ağ İstatistikleri Sorgulama (GET\_NET\_STATS -- 0x04)}
+
+\code{deos\_core} çalışma zamanı, her taşıma hattı (\code{deos\_transport\_t}) için kilitsiz ve ISR-güvenli
+(\code{atomic\_t}) trafik/hata sayaçları tutar. \code{DEOS\_CMD\_DIAG\_GET\_NET\_STATS} (\hex{04}) komutu,
+hem merkezi router (\code{MAIN\_STM32}) hem de tüm uç ECU'lar için \code{deos\_dispatch\_local()} tarafından
+otomatik olarak yanıtlanır.
+
+\subsection{Taşıma Hattı Kimlikleri (\code{deos\_transport\_t})}
+
+\begin{center}
+\begin{tabular}{c l l}
+\toprule
+\textbf{ID} & \textbf{Symbol} & \textbf{Açıklama} \\
+\midrule
+\hex{00} & \code{DEOS\_TRANSPORT\_LOCAL}          & Yerel/dahili mesajlaşma (yalnızca tekil sorguda) \\
+\hex{01} & \code{DEOS\_TRANSPORT\_CAN\_FD}        & Araç içi CAN-FD omurgası \\
+\hex{02} & \code{DEOS\_TRANSPORT\_USB\_CDC}       & User USB CDC ACM teşhis ve trafik aynalama hattı \\
+\hex{03} & \code{DEOS\_TRANSPORT\_ETH\_ROS\_BRIDGE} & Ethernet Connected-UDP ROS 2 köprü hattı (Port 5001) \\
+\hex{04} & \code{DEOS\_TRANSPORT\_UART\_LORA}     & LoRa / UART yer kontrol telemetri hattı \\
+\hex{FF} & \code{DEOS\_TRANSPORT\_UNKNOWN}        & Tüm kayıtlı fiziksel hatları sorgulama / Liste Sonu (Sentinel) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{İstek (REQUEST) Kuralları}
+
+\begin{lstlisting}
+Message Class = DEOS_CLASS_REQUEST (0x04)
+Service       = DEOS_SERVICE_DIAGNOSTIC (0x06)
+Command       = DEOS_CMD_DIAG_GET_NET_STATS (0x04)
+Destination   = Unicast hedef node (0xFE / 0xFF broadcast yoksayilir)
+\end{lstlisting}
+
+\begin{itemize}
+    \item \textbf{Tekil Hat Sorgusu (1 Byte Payload = \code{transport\_id} \hex{00}--\hex{04}):}
+    Hedef düğüm o taşıma hattına sahipse anında tek bir 30 baytlık \code{RESPONSE} (\code{DEOS\_RESULT\_SUCCESS}) döner.
+    Düğümde kayıtlı olmayan bir fiziksel hat sorulursa (ör. Traction düğümüne \code{UART\_LORA} sorulması) düğüm fault üretmez,
+    yalnızca \code{DEOS\_RESULT\_UNSUPPORTED} (\hex{01}) yanıtı döner. Enum dışı ID'ler (\code{>= DEOS\_TRANSPORT\_COUNT}) için
+    \code{DEOS\_RESULT\_OUT\_OF\_RANGE} (\hex{03}), \code{payload\_len > 1} için \code{DEOS\_RESULT\_INVALID\_PARAMETER} (\hex{02}) döner.
+    \item \textbf{Tüm Kayıtlı Fiziksel Hatlar Sorgusu (0 Byte Payload veya 1 Byte = \hex{FF}):}
+    Düğüm üzerinde gerçekten kayıtlı olan her fiziksel hat (\code{deos\_router\_get\_transport(t) != NULL}) için
+    20 ms aralıklarla birer 30 baytlık \code{RESPONSE} gönderilir ve aktarım \code{transport\_id = 0xFF} (sıfır sayaçlı)
+    \textit{End-of-List} sentinel çerçevesiyle sonlandırılır. Aktif bir transfer sürerken gelen yeni toplu istekler
+    \code{DEOS\_RESULT\_BUSY} (\hex{05}) ile reddedilir.
+\end{itemize}
+
+\subsection{Cevap (RESPONSE) Payload Yapısı (30 Byte Little-Endian)}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{c l c c X}
+\toprule
+\textbf{Offset} & \textbf{Alan} & \textbf{Tip} & \textbf{Boyut} & \textbf{Açıklama} \\
+\midrule
+0      & \code{result\_code}        & \code{uint8\_t}  & 1 B & İşlem sonucu (\code{0x00 = SUCCESS}) \\
+1      & \code{transport\_id}       & \code{uint8\_t}  & 1 B & \code{deos\_transport\_t} (\hex{FF} = liste sonu sentinel) \\
+2--5   & \code{rx\_frames}          & \code{uint32\_t} & 4 B & Hattan alınan geçerli çerçeve sayısı \\
+6--9   & \code{tx\_frames}          & \code{uint32\_t} & 4 B & Hatta başarıyla iletilen çerçeve sayısı \\
+10--13 & \code{rx\_bytes}           & \code{uint32\_t} & 4 B & Alınan toplam DEOS çerçeve baytı \\
+14--17 & \code{tx\_bytes}           & \code{uint32\_t} & 4 B & İletilen toplam DEOS çerçeve baytı \\
+18--21 & \code{dropped\_no\_route}  & \code{uint32\_t} & 4 B & Eksik rota / kapalı hat nedeniyle düşürülen paket sayısı \\
+22--25 & \code{dropped\_queue\_full}& \code{uint32\_t} & 4 B & TX/RX kuyruğu veya ring buffer taşması nedeniyle düşürülen paket sayısı \\
+26--29 & \code{crc\_errors}         & \code{uint32\_t} & 4 B & CRC uyuşmazlığı veya çerçeve decode hatası sayısı \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{lstlisting}
+struct deos_diag_net_stats_resp_payload {
+    uint8_t  result_code;        /* deos_result_t (0x00 = SUCCESS) */
+    uint8_t  transport_id;       /* deos_transport_t (0xFF = End-of-List) */
+    uint32_t rx_frames;
+    uint32_t tx_frames;
+    uint32_t rx_bytes;
+    uint32_t tx_bytes;
+    uint32_t dropped_no_route;
+    uint32_t dropped_queue_full;
+    uint32_t crc_errors;
+} __attribute__((packed));
+\end{lstlisting}
+
+\subsection{Çekirdek C API (\code{deos.h})}
+Yerel uygulama ve taşıyıcı sürücüleri şu kilitsiz/ISR-güvenli fonksiyonları kullanır:
+\code{deos\_net\_stats\_record\_rx()}, \code{deos\_net\_stats\_record\_tx()},
+\code{deos\_net\_stats\_record\_drop\_no\_route()}, \code{deos\_net\_stats\_record\_drop\_queue\_full()},
+\code{deos\_net\_stats\_record\_crc\_error()}, \code{deos\_net\_stats\_get()},
+\code{deos\_net\_stats\_reset()} ve \code{deos\_net\_stats\_reset\_all()}.
+
 \section{Özet Davranış}
 
 Fault mekanizmasının temel kuralları aşağıdaki gibidir:
@@ -836,6 +927,8 @@ Fault mekanizmasının temel kuralları aşağıdaki gibidir:
     \item Fault listesinin bittiği \code{Fault ID = 0x0000} (\code{DEOS\_FAULT\_ID\_END\_OF\_LIST}) ile bildirilir.
 
     \item CLEAR\_FAULTS node'un saklanan fault kayıtlarını temizler; devam eden bir hata condition'ı sonrasında tekrar fault oluşturabilir.
+
+    \item GET\_NET\_STATS (\hex{04}) her düğümdeki kayıtlı fiziksel hatların trafik, kuyruk taşması, rota kaybı ve CRC hata sayaçlarını 30 baytlık Little-Endian yanıtlarla döndürür; o düğümde kayıtlı olmayan hatlar için fault üretmeden \code{DEOS\_RESULT\_UNSUPPORTED} döner.
 \end{enumerate}
 
 \end{document}

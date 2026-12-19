@@ -46,9 +46,9 @@
 \newcommand{\code}[1]{\texttt{#1}}
 
 \title{\textbf{DEOS Core Protocol Architecture}\\
-\large Sürüm 1.2 -- Medya Bağımsız Çekirdek Protokol}
+\large Sürüm 1.3 -- Medya Bağımsız Çekirdek Protokol}
 \author{\textbf{Emir Arkalı} (\href{mailto:emirarkali07@gmail.com}{emirarkali07@gmail.com})\\DEOS -- Dokuz Eylül Otonom Sistemler}
-\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 26 Kasım 2026}
+\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 20 Aralık 2026}
 
 \begin{document}
 \maketitle
@@ -58,9 +58,9 @@
 \begin{tabularx}{\textwidth}{ll lX}
 \toprule
 \textbf{Doküman Tipi:} & Core Protocol Specification \& Architecture & \textbf{Doküman Kodu:} & \code{DOC-ICD-CORE-001} \\
-\textbf{Doküman Sürümü:} & Sürüm 1.2 & \textbf{Protokol Sürümü:} & v1.2 (\hex{12}) -- Medya Bağımsız \\
+\textbf{Doküman Sürümü:} & Sürüm 1.3 & \textbf{Protokol Sürümü:} & v1.2 (\hex{12}) -- Medya Bağımsız \\
 \textbf{Yazar:} & Emir Arkalı (\texttt{emirarkali07@gmail.com}) & \textbf{Son Değiştiren:} & Emir Arkalı \\
-\textbf{İlk Yayın Tarihi:} & 28 Eylül 2026 & \textbf{Son Revizyon Tarihi:} & 26 Kasım 2026 \\
+\textbf{İlk Yayın Tarihi:} & 28 Eylül 2026 & \textbf{Son Revizyon Tarihi:} & 20 Aralık 2026 \\
 \textbf{Durum:} & Yürürlükte / Onaylandı & \textbf{Taşıma / Kapsam:} & Medya Bağımsız Çekirdek Mimari \\
 \bottomrule
 \end{tabularx}
@@ -77,6 +77,7 @@ v0.3 & 28 Eylül 2026 & Emir Arkalı & İlk taslak ve monolitik ICD v0.3 tanım�
 v1.0 & 04 Ekim 2026 & Emir Arkalı & Modüler ICD ayrımı ve çekirdek mimari taslağı. \\
 v1.1 & 13 Ekim 2026 & Emir Arkalı & Medya bağımsız mimari (Universal Frame) kesinleştirildi, CAN-FD detayları ilgili adaptöre devredildi, State/Mode Registry eklendi. \\
 v1.2 & 26 Kasım 2026 & Emir Arkalı & Protokol v1.2 (\hex{12}) geçişi. Sıkı çerçeve uzunluk/sürüm doğrulaması, deterministik unicast/wildcard dağıtımı, \code{deos-protocol} SSOT mimarisi ve \code{DEOS\_NODE\_BROADCAST} alias temizliği. \\
+v1.3 & 20 Aralık 2026 & Emir Arkalı & \code{DEOS\_TRANSPORT\_USB\_CDC} (\hex{02}) teşhis/aynalama hattı eklendi (\code{ETH\_TEXTUAL} kaldırıldı, \code{DEOS\_NODE\_TEXTUAL} \hex{01} rezerve bırakıldı); Router Split Horizon re-broadcast koruması, \code{SAFE}/\code{FAULT} ayrımı ve 9-eksen GY-85 IMU güncellendi. \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -203,17 +204,17 @@ haberleşme ucudur.
 \toprule
 Node ID & Symbol & Çalıştığı Ortam & Görev \\
 \midrule
-\hex{01} & \code{DEOS\_NODE\_TEXTUAL} & Raspberry Pi / Textual & Operatör arayüzü; TCP 5000 soketi üzerinden config, komut, status ve log sink \\
+\hex{01} & \code{DEOS\_NODE\_TEXTUAL} & Rezerve (Kullanılmıyor) & ICD'de rezerve edilmiş sanal düğüm kimliği (aktif yönlendirmesi kaldırılmıştır) \\
 \hex{02} & \code{DEOS\_NODE\_GROUND\_CONTROL} & Uzak yer kontrol yazılımı & LoRa üzerinden telemetri ve yer istasyonu kontrol ucu \\
-\hex{04} & \code{DEOS\_NODE\_ROS\_BRIDGE} & Gömülü Linux / ROS 2 & Ethernet UDP 5001 portu üzerinden ROS 2 Köprüsü (\code{deos\_ros\_bridge}), otonom sürüş entegrasyonu \\
+\hex{04} & \code{DEOS\_NODE\_ROS\_BRIDGE} & Gömülü Linux / ROS 2 & Ethernet Connected-UDP 5001 portu üzerinden ROS 2 Köprüsü (\code{deos\_ros\_bridge}), otonom sürüş entegrasyonu \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-Textual Node yalnızca konfigürasyon amacıyla kullanılan bir node değildir. Protokolün izin
-verdiği servislerde komut gönderebilir, cevap alabilir, durum bilgilerini işleyebilir ve
-log mesajlarının doğrudan hedefi olabilir. Benzer şekilde ROS 2 Bridge ve Ground Control
-Node'ları da ihtiyaç duydukları servisleri kaynak veya hedef olarak kullanabilir.
+\code{DEOS\_NODE\_TEXTUAL} (\hex{01}) geriye dönük ICD uyumluluğu için adres tablosunda rezerve olarak korunur;
+güncel araç mimarisinde yerel operatör teşhis ve komut girişi \code{DEOS\_NODE\_DIAG\_TOOL} (\hex{F0}) üzerinden
+User USB CDC ACM (\code{DEOS\_TRANSPORT\_USB\_CDC}) hattıyla sağlanır. ROS 2 Bridge ve Ground Control
+Node'ları ihtiyaç duydukları servisleri kaynak veya hedef olarak kullanabilir.
 
 \subsection{Physical (Fiziksel) Node Atamaları}
 
@@ -239,9 +240,9 @@ DEOS protokolünde bir fiziksel mikrodenetleyici birden fazla mantıksal düğü
 \toprule
 Node ID & Symbol & Barındıran Fiziksel Düğüm & Görev ve Açıklama \\
 \midrule
-\hex{13} & \code{DEOS\_NODE\_IMU} & \code{DEOS\_NODE\_MAIN\_STM32} (\hex{03}) & Araç ana kartı üzerindeki 6-eksen ataletsel ölçüm sensörü telemetrisi \\
-\hex{20} & \code{DEOS\_NODE\_BMS\_MAIN} & \code{DEOS\_NODE\_BMS\_GATEWAY} (\hex{30}) & Daly BMS \#1 (Ana Yüksek Gerilim Çekiş Bataryası) sanal proxy düğümü \\
-\hex{21} & \code{DEOS\_NODE\_BMS\_AUX} & \code{DEOS\_NODE\_BMS\_GATEWAY} (\hex{30}) & Daly BMS \#2 (12V/24V Yardımcı Düşük Gerilim Bataryası) sanal proxy düğümü \\
+\hex{13} & \code{DEOS\_NODE\_IMU} & \code{DEOS\_NODE\_MAIN\_STM32} (\hex{03}) & Araç ana kartı üzerindeki 9-eksen GY-85 (I2C) ataletsel ölçüm sensörü telemetrisi \\
+\hex{20} & \code{DEOS\_NODE\_BMS\_MAIN} & \code{DEOS\_NODE\_BMS\_GATEWAY} (\hex{30}) & Daly BMS \#1 (20S / 72V Ana Çekiş Bataryası) sanal proxy düğümü \\
+\hex{21} & \code{DEOS\_NODE\_BMS\_AUX} & \code{DEOS\_NODE\_BMS\_GATEWAY} (\hex{30}) & Daly BMS \#2 (7S / 25.2V Yardımcı Batarya) sanal proxy düğümü \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -253,7 +254,7 @@ Node ID & Symbol & Barındıran Fiziksel Düğüm & Görev ve Açıklama \\
 \toprule
 Node ID & Symbol & Tür & Görev \\
 \midrule
-\hex{F0} & \code{DEOS\_NODE\_DIAG\_TOOL} & Servis aracı & Harici diagnostik ve test cihazı arayüzü \\
+\hex{F0} & \code{DEOS\_NODE\_DIAG\_TOOL} & Servis aracı & User USB CDC ACM (\code{DEOS\_TRANSPORT\_USB\_CDC}) ve CAN-FD üzerinden harici diagnostik / test aracı \\
 \hex{FE} & \code{DEOS\_NODE\_CAN\_BROADCAST} & Mantıksal Yayın & Sadece donanımsal CAN-FD hattındaki düğümlere yayın (Heartbeat vb.) \\
 \hex{FF} & \code{DEOS\_NODE\_GLOBAL\_BROADCAST} & Mantıksal Yayın & CAN, LoRa, Ethernet dahil tüm ağ arayüzlerine genel yayın (E-STOP, State) \\
 \bottomrule
@@ -482,7 +483,7 @@ Evrensel çerçeve, \textbf{9 Byte Sabit Başlık (Header)} ve ardından gelen $
 \textbf{Byte} & \textbf{Alan Adı} & \textbf{Tip} & \textbf{Boyut} & \textbf{Açıklama} \\
 \midrule
 \textbf{0} & \code{Destination Node} & \code{uint8\_t} & 1 Byte & Hedef düğüm kimliği (Örn: \hex{03} Main STM32, \hex{10} Traction, \hex{FF} Broadcast). \\
-\textbf{1} & \code{Source Node} & \code{uint8\_t} & 1 Byte & Kaynak düğüm kimliği (Örn: \hex{02} Ground Control, \hex{06} Textual UI). \\
+\textbf{1} & \code{Source Node} & \code{uint8\_t} & 1 Byte & Kaynak düğüm kimliği (Örn: \hex{02} Ground Control, \hex{04} ROS Bridge, \hex{F0} Diag Tool). \\
 \textbf{2} & \code{Priority} & \code{uint8\_t} & 1 Byte & Mesaj önceliği (\hex{00} CRITICAL .. \hex{05} NETWORK). \\
 \textbf{3} & \code{Version} & \code{uint8\_t} & 1 Byte & DEOS protokol sürümü (Zorunlu: \hex{12} = v1.2; uyumsuz sürüm \code{-EPROTONOSUPPORT} ile reddedilir). \\
 \textbf{4} & \code{Message Class} & \code{uint8\_t} & 1 Byte & Mesaj sınıfı (\hex{01} COMMAND, \hex{02} RESPONSE, \hex{07} NETWORK vb.). \\
@@ -500,23 +501,35 @@ Evrensel çerçeve, \textbf{9 Byte Sabit Başlık (Header)} ve ardından gelen $
 
 \textbf{Deterministik Handler Dağıtımı:} Unicast mesajlarda \code{deos\_registry\_dispatch()} kayıt sırasından bağımsız olarak önce tam düğüm eşleşmesini arar; yalnızca tam eşleşme yoksa wildcard (\hex{FF}) fallback'i çalıştırır (her unicast mesaj en fazla bir kez işlenir). Broadcast mesajlarda eşleşen tüm handler'lar çağrılır.
 
-\subsection{Taşıma Katmanı Adaptasyonu}
+\subsection{Taşıma Katmanı Adaptasyonu ve \code{deos\_transport\_t}}
 
 Standart Evrensel Çerçeve ($9+N$ Byte), kullanılacak fiziksel taşıma hattına göre ilgili adaptör sürücüsü tarafından uygun şekilde paketlenir veya dönüştürülür:
 
+\begin{lstlisting}[style=cstyle]
+typedef enum {
+    DEOS_TRANSPORT_LOCAL          = 0,
+    DEOS_TRANSPORT_CAN_FD         = 1,
+    DEOS_TRANSPORT_USB_CDC        = 2, /* User USB CDC ACM diag + traffic mirror */
+    DEOS_TRANSPORT_ETH_ROS_BRIDGE = 3, /* Ethernet Connected-UDP (Port 5001) */
+    DEOS_TRANSPORT_UART_LORA      = 4, /* LoRa UART (115200 baud / 2.4 kbps) */
+    DEOS_TRANSPORT_COUNT          = 5,
+    DEOS_TRANSPORT_BROADCAST_ALL  = 0xFE,
+    DEOS_TRANSPORT_UNKNOWN        = 0xFF
+} deos_transport_t;
+\end{lstlisting}
+
 \begin{itemize}
-    \item \textbf{CAN-FD Omurgası (\code{ICD\_CANFD\_Transport}):} Çerçevenin yönlendirme ve öncelik alanları (Destination, Source, Priority, Message Class, Service) 29-bit Extended CAN Identifier'a dönüştürülür. Çerçevenin geri kalan Version, Sequence, Command, Length ve Payload alanları CAN-FD veri alanına (Data Payload) yazılır. Donanımsal DLC yuvarlama ve BRS kuralları uygulanır.
-    \item \textbf{TCP/Ethernet Arayüzü (\code{ICD\_Ethernet\_TCP}):} Akış tabanlı TCP soketinde çerçevenin başına 1 baytlık uzunluk öneki (\code{Length}) eklenerek \code{[Length (1B)] + [Standart DEOS Frame (9+N Byte)]} formatında iletilir.
-    \item \textbf{LoRa / Seri Port Arayüzü (\code{ICD\_LoRa\_Telemetry}):} Senkronizasyon (\hex{AA} \hex{55}), bayrak ve CRC16 kontrolü içeren paket yapısı ile sarmalanır.
+    \item \textbf{CAN-FD Omurgası (\code{ICD\_CANFD\_Transport}):} Çerçevenin yönlendirme ve öncelik alanları (Destination, Source, Priority, Message Class, Service) 29-bit Extended CAN Identifier'a dönüştürülür. Geri kalan Version, Sequence, Command, Length ve Payload alanları CAN-FD veri alanına yazılır (500 kbps nominal / 2 Mbps data).
+    \item \textbf{Ethernet ROS 2 Bridge (\code{ICD\_Ethernet\_Transport}):} Connected-UDP (Port 5001, \code{CONFIG\_NET\_TCP=n}) üzerinde \code{[Length (1B)] + [Universal Frame (9+N Byte)]} formatında iletilir.
+    \item \textbf{User USB CDC ACM (\code{DEOS\_TRANSPORT\_USB\_CDC}):} Ana STM32 üzerindeki User USB portu teşhis girişi ve tüm router trafiğinin tek-kopya pasif aynalaması (\code{deos\_router\_set\_mirror\_transport()}) için kullanılır; LoRa/Diag L2 çerçevesiyle sarmalanır: \code{[0xAA 0x55] [Flag] [Length] + [Universal Frame (9+N)] + [CRC16\_LE (2B)]}.
+    \item \textbf{LoRa / Seri Port Arayüzü (\code{ICD\_LoRa\_Transport}):} Senkronizasyon (\hex{AA} \hex{55}), bayrak (\code{0x00}/\code{0x01}/\code{0x02}) ve CRC16-CCITT (\code{crc16\_itu\_t(0xFFFF, ...)}) kontrolü içeren paket yapısı ile sarmalanır.
 \end{itemize}
 
-\subsection{Fiziksel İletim Katmanlarına Göre Dış Zarf (L2 Framing)}
+\subsection{Router Güvenlik, Aynalama ve Split Horizon Koruması}
 
-Evrensel 9+N baytlık standart DEOS çerçevesi, fiziksel iletim hattının özelliklerine göre dış zarflarla taşınır:
 \begin{itemize}
-    \item \textbf{Ethernet (TCP):} TCP zaten akış kontrolü ve sağlama toplamı sağladığından, çerçevenin başına sadece toplam paket boyutu eklenir: \code{[Length (1B)] + [Standart DEOS Frame (9+N Byte)]}.
-    \item \textbf{LoRa / Seri Port (UART):} Gürültülü ve bayt kayması olabilecek hatlarda senkronizasyon ve CRC doğrulaması eklenir: \code{[0xAA 0x55] [Flag] [Length] + [Standart DEOS Frame (9+N Byte)] + [CRC16 (2B)]}.
-    \item \textbf{ROS 2 / UDP:} Doğrudan \code{[Standart DEOS Frame (9+N Byte)]} datagram olarak iletilir.
+    \item \textbf{Split Horizon \& Re-Broadcast Koruması:} Router, bir hattan aldığı paketi aynı hatta geri yönlendirmez. Ayrıca \code{deos\_router} thread-bazlı harici dispatch bağlamı tutar (\code{deos\_router\_get\_current\_incoming\_transport()}, \code{deos\_router\_in\_external\_broadcast\_dispatch()}) ve dışarıdan gelen bir \code{GLOBAL\_BROADCAST} (\hex{FF}) işlenirken yerel bir handler aynı \code{(service, command)} için senkron re-broadcast üretirse bunu otomatik engeller (\code{DEOS\_FAULT\_ROUTER\_LOOPBACK\_DETECTED} WARNING). Farklı payload'lu \code{DEOS\_PRIO\_EMERGENCY} acil yükseltmeleri asla engellenmez.
+    \item \textbf{Trafik Aynalama (Promiscuous Mirror):} \code{deos\_router\_set\_mirror\_transport(DEOS\_TRANSPORT\_USB\_CDC)} aktif edildiğinde, USB'den gelmeyen ve normal yönlendirmeyle USB'ye zaten gönderilmemiş her yönlendirilen paket (CAN-to-CAN dahil) en fazla bir kez best-effort, bloklamasız olarak User USB'ye kopyalanır (host takılı değilken emergency TX fault üretmez).
 \end{itemize}
 
 \section{REQUEST--RESPONSE ve CONFIG Ayrımı}
@@ -659,10 +672,10 @@ DEOS çekirdeğinde durum geçişleri merkezi \code{deos\_state} motoru tarafın
 
 \begin{itemize}
     \item \textbf{İki Adımlı Sürüş Güvenliği (\code{STANDBY $\rightarrow$ READY $\rightarrow$ ACTIVE}):} Doğrudan \code{STANDBY $\rightarrow$ ACTIVE} yasaktır. \code{STANDBY $\rightarrow$ READY} geçişi operatör onayı gerektirir (\code{DEOS\_NODE\_ROS\_BRIDGE} tarafından tetiklenemez); otonom sürüş yalnızca \code{READY} durumunda başlatılabilir.
-    \item \textbf{\code{SAFE} ve \code{FAULT} Ayrımı:} \code{DEOS\_STATE\_SAFE} fiziksel E-STOP, operatör acil durdurma veya watchdog kaybını; \code{DEOS\_STATE\_FAULT} herhangi bir düğümde \code{DEOS\_FAULT\_SEVERITY\_CRITICAL} arıza yükseltilmesini temsil eder. Her ikisinde de aktüatör gücü derhal kesilir.
-    \item \textbf{Otomatik Acil Yayın (\code{CRITICAL} Fault):} Herhangi bir düğümde \code{CRITICAL} arıza yükseldiğinde çekirdek yerel durumu acil duruma alır ve yalnızca yeni geçişte (spam korumalı) \code{DEOS\_PRIO\_EMERGENCY} ile \code{GLOBAL\_BROADCAST} \code{SET\_STATE} yayınlar.
-    \item \textbf{Kaynak Yetkilendirme (Allowlist) ve Acil İstisna:} Her düğüm normal \code{SET\_STATE} komutlarını yalnızca yapılandırılmış yetkili kaynaklardan kabul eder (uç düğümler varsayılan: \code{MAIN\_STM32}, \code{DIAG\_TOOL}). \code{SAFE} ve \code{FAULT} girişleri herhangi bir geçerli düğümden kabul edilir; çıkış (\code{SAFE/FAULT $\rightarrow$ STANDBY}) için istisna yoktur.
-    \item \textbf{Mandallı (Latched) Kurtarma ve Split-Brain Koruması:} E-STOP mantar düğmesinin geri çekilmesi sistemi otomatik olarak \code{STANDBY}'a döndürmez; aktif kritik arıza kalmadığında yetkili operatör \code{SET\_STATE(STANDBY)} göndermelidir. \code{MAIN\_STM32} üzerindeki \code{NetworkMonitor}, herhangi bir kritik düğümün Heartbeat'te \code{FAULT} veya \code{SAFE} bildirmesi halinde sistemi derhal o acil duruma yükseltir.
+    \item \textbf{\code{SAFE} ve \code{FAULT} Ayrımı:} \code{DEOS\_STATE\_SAFE} yalnızca fiziksel E-STOP mantar butonu (\code{deos\_state\_trigger\_estop()} / \code{deos\_state\_release\_estop()}) ve yetkili operatör komutları (\code{GROUND\_CONTROL}, \code{DIAG\_TOOL}, \code{MAIN\_STM32} ve \code{DEOS\_VEHICLE\_ESTOP\_OWNERS}) içindir. Yazılım, sensör, watchdog ve haberleşme arızaları asla \code{SAFE} değil, \code{DEOS\_FAULT\_SEVERITY\_CRITICAL} ile \code{DEOS\_STATE\_FAULT} üretir. Her ikisinde de aktüatör gücü derhal kesilir.
+    \item \textbf{Otomatik Acil Yayın (\code{CRITICAL} Fault):} Herhangi bir düğümde \code{CRITICAL} arıza yükseldiğinde çekirdek yerel durumu acil duruma alır (\code{DEOS\_FAULT\_ESTOP\_TRIGGERED} için \code{SAFE}, diğer tüm kritik hatalar için \code{FAULT}) ve yalnızca yeni geçişte (spam korumalı) \code{DEOS\_PRIO\_EMERGENCY} ile \code{GLOBAL\_BROADCAST} \code{SET\_STATE} yayınlar.
+    \item \textbf{Kaynak Yetkilendirme (Allowlist) ve Acil İstisna:} Tüm araç ECU'ları ortak \code{apps/common/include/vehicle/safety\_config.h} SSOT listesinden beslenir (\code{MAIN\_STM32}, \code{GROUND\_CONTROL}, \code{DIAG\_TOOL}, \code{ROS\_BRIDGE}). \code{FAULT} girişi fail-safe gereği herhangi bir geçerli düğümden kabul edilir; \code{SAFE} girişi yalnızca operatörler, \code{MAIN\_STM32} ve yapılandırılmış fiziksel E-STOP sahipleriyle sınırlıdır (otonomi \code{ROS\_BRIDGE} \code{SAFE} veremez). Çıkış (\code{SAFE/FAULT $\rightarrow$ STANDBY}) için istisna yoktur.
+    \item \textbf{Mandallı (Latched) Kurtarma ve Split-Brain Koruması:} E-STOP mantar düğmesinin geri çekilmesi sistemi otomatik olarak \code{STANDBY}'a döndürmez; aktif kritik arıza kalmadığında yetkili operatör \code{SET\_STATE(STANDBY)} göndermelidir. \code{MAIN\_STM32} üzerindeki \code{NodeSupervisor}, herhangi bir kritik düğümün Heartbeat/\code{GET\_STATE} içinde \code{FAULT} (veya E-STOP sahibinin \code{SAFE}) bildirmesi halinde sistemi derhal o acil duruma yükseltir.
 \end{itemize}
 
 \subsection{Mode Enum}
@@ -746,7 +759,7 @@ DEOS_MODE_AUTONOMOUS
 Mevcut DEOS Çekirdek Protokol kararları aşağıdaki şekilde özetlenebilir:
 
 \begin{itemize}
-    \item DEOS protokolü medya bağımsızdır (CAN-FD, TCP/Ethernet, LoRa UART, ROS 2).
+    \item DEOS protokolü medya bağımsızdır (CAN-FD, Ethernet Connected-UDP, User USB CDC ACM, LoRa UART, ROS 2).
     \item Standart Evrensel Taşıma Çerçevesi (Universal Frame) 9 bayt sabit başlık ve $N$ bayt dinamik payloaddan oluşur.
     \item 9-bayt sabit başlık sırasıyla: Destination Node, Source Node, Priority, Version, Message Class, Service ID, Command ID, Sequence ve Payload Length alanlarını içerir.
     \item DEOS Protocol v1.2 wire sürüm değeri \hex{12}'dir; \code{deos\_frame\_decode()} hem tam uzunluk eşitliğini hem sürüm uyumluluğunu zorunlu kılar.
@@ -754,7 +767,7 @@ Mevcut DEOS Çekirdek Protokol kararları aşağıdaki şekilde özetlenebilir:
     \item Node ID, sistem genelinde kullanılan 8-bit mantıksal protokol kimliğidir (\hex{00}--\hex{FF}).
     \item Bir fiziksel donanım üzerinde birden fazla mantıksal Node ID barınabilir; ağda her biri bağımsız bir uçtur.
     \item Priority alanı 0 (\hex{00} CRITICAL) ile 5 (\hex{05} NETWORK) arasında değer alır.
-    \item Çoklu taşıma ortamlarına aktarım, ilgili Taşıma Adaptörleri (\code{ICD\_CANFD\_Transport}, \code{ICD\_Ethernet\_TCP}, \code{ICD\_LoRa\_Telemetry}) tarafından şeffaf olarak yürütülür.
+    \item Çoklu taşıma ortamlarına aktarım, ilgili Taşıma Adaptörleri (\code{ICD\_CANFD\_Transport}, \code{ICD\_Ethernet\_Transport}, \code{ICD\_LoRa\_Transport}) ve User USB CDC ACM teşhis/aynalama hattı (\code{DEOS\_TRANSPORT\_USB\_CDC}) tarafından yürütülür.
     \item Fiziksel CAN-FD omurgasında Destination, Source, Priority, Class ve Service alanları 29-bit CAN Identifier'a kodlanır.
     \item Durum yönetimi birbirinden bağımsız State ve Mode enumarasyonları ile sağlanır.
     \item Varsayılan çok baytlı sayısal veri sırası Little-Endian'dır.

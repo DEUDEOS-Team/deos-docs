@@ -3,7 +3,7 @@
 Bu doküman; **Firmware (STM32)**, **Otonom Sürüş (ROS 2)**, **Yer Kontrol İstasyonu (Python)** ve **Sensör/BMS Entegrasyonu** geliştiren mühendislerin günlük çalışmada aynı dili konuşması, hızlıca değerleri teyit etmesi ve entegrasyon hatalarını önlemesi için hazırlanmış tek sayfalık pratik referans özetidir.
 
 * **Protokol Wire Sürümü:** `v1.2` (`0x12`)
-* **Doküman Seti:** `DOC-ICD-CORE-001` - `DOC-ICD-NODE-BMS-012`
+* **Doküman Seti:** `DOC-ICD-CORE-001` - `DOC-ICD-SRV-CAL-013`
 * **Bayt Dizilimi (Endianness):** **TÜM VERİLER LITTLE-ENDIAN (LSB İLK).**
 
 ---
@@ -13,20 +13,20 @@ Bu doküman; **Firmware (STM32)**, **Otonom Sürüş (ROS 2)**, **Yer Kontrol İ
 | Node ID | Sembol | Düğüm Türü | Çalıştığı Donanım / Hat | Barındırdığı Birincil Servisler |
 |:---:|---|---|---|---|
 | `0x00` | `DEOS_NODE_INVALID` | Tanımsız | - | Geçersiz / Hatalı Adres |
-| `0x01` | `DEOS_NODE_TEXTUAL` | Sanal / Arayüz | RPi / Operatör PC (Ethernet TCP) | SYSTEM (`0x00`), CONFIG (`0x06`) |
+| `0x01` | `DEOS_NODE_TEXTUAL` | Rezerve | *(Kullanılmıyor — ICD'de rezerve)* | - |
 | `0x02` | `DEOS_NODE_GROUND_CONTROL` | Sanal / Uzak | Yer İstasyonu PC (LoRa UART) | SYSTEM (`0x00`), Telemetri |
-| `0x03` | `DEOS_NODE_MAIN_STM32` | Fiziksel Cihaz | STM32H563ZI (Araç Ana Beyni) | SYSTEM (`0x00`), LIGHTING (`0x08`), Router |
+| `0x03` | `DEOS_NODE_MAIN_STM32` | Fiziksel Cihaz | STM32H563ZI (Araç Ana Beyni) | SYSTEM (`0x00`), CALIBRATION (`0x05`), DIAGNOSTIC (`0x06`), LIGHTING (`0x08`), Router |
 | `0x04` | `DEOS_NODE_ROS_BRIDGE` | Sanal / Köprü | RPi / Jetson / PC (Ethernet UDP) | SYSTEM (`0x00`), Otonom Sürüş Telemetri & Komut |
-| `0x10` | `DEOS_NODE_TRACTION` | Fiziksel ECU | STM32 Traction ECU (CAN-FD) | TRACTION (`0x01`), SYSTEM (`0x00`) |
-| `0x11` | `DEOS_NODE_STEERING` | Fiziksel ECU | STM32 Steering ECU (CAN-FD) | STEERING (`0x02`), SYSTEM (`0x00`) |
-| `0x12` | `DEOS_NODE_BRAKE` | Fiziksel ECU | STM32 Brake ECU (CAN-FD) | BRAKE (`0x03`), SYSTEM (`0x00`) |
-| `0x13` | `DEOS_NODE_IMU` | Sanal / Hosted | STM32 Main Node Üzerinde Lokal | SENSORS (`0x07`), SYSTEM (`0x00`) |
-| `0x20` | `DEOS_NODE_BMS_MAIN` | Sanal / Hosted | BMS Gateway Üzerinde Lokal | BMS (`0x04`), SYSTEM (`0x00`) |
-| `0x21` | `DEOS_NODE_BMS_AUX` | Sanal / Hosted | BMS Gateway Üzerinde Lokal | BMS (`0x04`), SYSTEM (`0x00`) |
-| `0x30` | `DEOS_NODE_BMS_GATEWAY` | Fiziksel Cihaz | CAN Gateway Donanımı (CAN-FD) | SYSTEM (`0x00`), Classic CAN Köprüsü |
-| `0xF0` | `DEOS_NODE_DIAG_TOOL` | Sanal / Test | Harici Teşhis / Test Aracı | SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
-| `0xFE` | `DEOS_NODE_CAN_BROADCAST` | Mantıksal Yayın | Yalnızca CAN-FD Omurgası | Yalnızca CAN Hattına Yayın (Heartbeat vb.) |
-| `0xFF` | `DEOS_NODE_GLOBAL_BROADCAST`| Mantıksal Yayın | Tüm Ağ (CAN, LoRa, Ethernet) | Tüm Sisteme Genel Yayın (E-STOP, State Değişimi) |
+| `0x10` | `DEOS_NODE_TRACTION` | Fiziksel ECU | STM32 Traction ECU (CAN-FD) | TRACTION (`0x01`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
+| `0x11` | `DEOS_NODE_STEERING` | Fiziksel ECU | STM32 Steering ECU (CAN-FD) | STEERING (`0x02`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
+| `0x12` | `DEOS_NODE_BRAKE` | Fiziksel ECU | STM32 Brake ECU (CAN-FD) | BRAKE (`0x03`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
+| `0x13` | `DEOS_NODE_IMU` | Sanal / Hosted | STM32 Main Node Üzerinde Lokal (GY-85 I2C) | SENSORS (`0x07`), CALIBRATION (`0x05`), SYSTEM (`0x00`) |
+| `0x20` | `DEOS_NODE_BMS_MAIN` | Sanal / Hosted | BMS Gateway Üzerinde Lokal (20S / 72 V) | BMS (`0x04`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
+| `0x21` | `DEOS_NODE_BMS_AUX` | Sanal / Hosted | BMS Gateway Üzerinde Lokal (7S / 25.2 V) | BMS (`0x04`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
+| `0x30` | `DEOS_NODE_BMS_GATEWAY` | Fiziksel Cihaz | CAN Gateway Donanımı (CAN-FD + Daly CAN) | SYSTEM (`0x00`), DIAGNOSTIC (`0x06`), Classic CAN Köprüsü |
+| `0xF0` | `DEOS_NODE_DIAG_TOOL` | Sanal / Test | User USB CDC ACM / CAN-FD Teşhis Aracı | SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
+| `0xFE` | `DEOS_NODE_CAN_BROADCAST` | Mantıksal Yayın | Yalnızca CAN-FD Omurgası | Yalnızca CAN Hattına Yayın (Boot Heartbeat, Remote E-STOP) |
+| `0xFF` | `DEOS_NODE_GLOBAL_BROADCAST`| Mantıksal Yayın | Tüm Ağ (CAN, LoRa, Ethernet, USB) | Tüm Sisteme Genel Yayın (E-STOP, State Değişimi) |
 
 ---
 
@@ -34,47 +34,48 @@ Bu doküman; **Firmware (STM32)**, **Otonom Sürüş (ROS 2)**, **Yer Kontrol İ
 
 | Service ID | Sembol | Fonksiyonel Alan |
 |:---:|---|---|
-| `0x00` | `DEOS_SERVICE_SYSTEM` | PING, PONG, HEARTBEAT, SET_STATE, GET_STATE, REBOOT |
-| `0x01` | `DEOS_SERVICE_TRACTION` | Hız hedefi, tork tavanı, motor devri, invertör durumu |
+| `0x00` | `DEOS_SERVICE_SYSTEM` | GET/SET_STATE, GET/SET_MODE, RESET_NODE, GET_NODE_INFO (Zorunlu), HEARTBEAT, PING/PONG, SUBSCRIBE/UNSUBSCRIBE |
+| `0x01` | `DEOS_SERVICE_TRACTION` | Hız hedefi, vites, tork tavanı, motor devri, invertör durumu |
 | `0x02` | `DEOS_SERVICE_STEERING` | Direksiyon açısı hedef/mevcut, kalibrasyon, motor akımı |
-| `0x03` | `DEOS_SERVICE_BRAKE` | Fren basıncı, acil fren (EBS), aktüatör pozisyonu |
-| `0x04` | `DEOS_SERVICE_BMS` | Hücre voltajları, akım, sıcaklık, SOC/SOH, kontaktör |
-| `0x05` | `DEOS_SERVICE_CALIBRATION` | Sensör sıfırlama, potansiyometre kalibrasyonu |
-| `0x06` | `DEOS_SERVICE_DIAGNOSTIC` | DTC Arıza kayıtları, hata temizleme |
-| `0x07` | `DEOS_SERVICE_SENSORS` | IMU ivme/jiro, ultrasonik, süspansiyon sensörleri |
+| `0x03` | `DEOS_SERVICE_BRAKE` | Fren basıncı, park freni, prefill, aktüatör pozisyonu |
+| `0x04` | `DEOS_SERVICE_BMS` | Paket durumu, hücre voltajları, sıcaklıklar, balans durumu |
+| `0x05` | `DEOS_SERVICE_CALIBRATION` | Kalibrasyon rutinleri (`START`/`ABORT`/`GET_STATUS`/`SAVE`/`CLEAR`) |
+| `0x06` | `DEOS_SERVICE_DIAGNOSTIC` | `GET_HEALTH (0x01)`, `GET_FAULTS (0x02)`, `CLEAR_FAULTS (0x03)`, `GET_NET_STATS (0x04)` |
+| `0x07` | `DEOS_SERVICE_SENSORS` | IMU 9-eksen ivme/jiro/manyetometre (`IMU_DATA = 0x01`) |
 | `0x08` | `DEOS_SERVICE_LIGHTING` | Farlar, sinyaller, fren lambası (Hedef: `DEOS_NODE_MAIN_STM32`) |
 
 ---
 
-## 3. Taşıma Ortamları, Portlar ve Parametreler
+## 3. Taşıma Ortamları, Portlar ve Parametreler (`deos_transport_t`)
 
 ```
-[ROS 2 Otonom / Jetson]      [Textual CLI / Python]       [Yer İstasyonu / GUI]
-        │ UDP 5001                    │ TCP 5000                   │ LoRa (115200 Baud)
-        ▼                             ▼                            ▼
+[ROS 2 Otonom / RPi]        [Teşhis / Web Serial]         [Yer İstasyonu / GUI]
+     │ Connected-UDP 5001          │ User USB CDC ACM            │ LoRa (115200 Baud)
+     ▼ (0x03)                      ▼ (0x02 + Traffic Mirror)     ▼ (0x04)
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                          DEOS_NODE_MAIN_STM32 (0x03)                        │
 │                           Merkezi Ağ Yönlendirici                           │
 └──────────────────────────────────────┬──────────────────────────────────────┘
-                                       │ CAN-FD (1M / 5M BRS)
-                 ┌─────────────────────┼─────────────────────┐
-                 ▼                     ▼                     ▼
-          [Traction 0x10]       [Steering 0x11]        [Brake 0x12]
+                                       │ CAN-FD 500k / 2M BRS (0x01)
+        ┌──────────────────────┬───────┴────────┬──────────────────────┐
+        ▼                      ▼                ▼                      ▼
+ [Traction 0x10]        [Steering 0x11]   [Brake 0x12]        [BMS Gateway 0x30]
+                                                               (BMS_MAIN 0x20, AUX 0x21)
 ```
 
-| Ortam | Protokol / Fiziksel | Port / Parametre | Çerçeveleme (Framing) Kuralı |
-|---|---|---|---|
-| **ROS 2 Köprüsü** | Ethernet UDP (`SOCK_DGRAM`) | `192.168.1.10:5001` | `[1B Length] [8B Header] [N Bayt Payload]`<br>*(Dinamik Client Discovery; ek CRC yok)* |
-| **Textual Konsol** | Ethernet TCP (`SOCK_STREAM`) | `192.168.1.10:5000` | `[0xAA 0x55] [1B Length] [8B Header] [N Bayt Payload]`<br>*(TCP akış senkronizasyonu; ek CRC yok)* |
-| **Yer Kontrolü** | LoRa / UART Seri Port | 115200 Baud, Kanal 23, 2.4 kbps | `[0xAA 0x55] [Flag] [Length] [Payload] [CRC16]`<br>*(Donanımsal kesme & semafor, Zero-Latency)* |
-| **Araç İçi Omurga** | CAN-FD Fiziksel Katman | 1 Mbps Nominal / 5 Mbps Data (BRS) | 29-bit Extended CAN ID + DLC Padding (Little-Endian) |
+| ID | Ortam | Protokol / Fiziksel | Port / Parametre | Çerçeveleme (Framing) Kuralı |
+|:---:|---|---|---|---|
+| `0x01` | **Araç İçi Omurga (`CAN_FD`)** | CAN-FD Fiziksel Katman | 500 kbps Nominal / 2 Mbps Data (BRS) | 29-bit Extended CAN ID + 4B Common Header + N Byte Payload |
+| `0x02` | **Teşhis & Aynalama (`USB_CDC`)** | User USB CDC ACM (PA11/PA12) | 115200 / USB Full-Speed (Mirror Tap) | `[0xAA 0x55] [Flag] [Len] [9+N Universal Frame] [CRC16_LE]` |
+| `0x03` | **ROS 2 Köprüsü (`ETH_ROS_BRIDGE`)** | Ethernet Connected-UDP (`CONFIG_NET_TCP=n`) | `192.168.1.10:5001 <-> 192.168.1.20:5001` | `[1B Length] [9+N Universal Frame]` *(SO_SNDTIMEO=50 ms)* |
+| `0x04` | **Yer Kontrolü (`UART_LORA`)** | LoRa / UART Seri Port | 115200 Baud, Kanal 23, 2.4 kbps | `[0xAA 0x55] [Flag] [Len] [9+N Universal Frame] [CRC16_LE]` |
 
 ---
 
 ## 4. Standart DEOS Paket Anatomisi
 
 ### 9 Baytlık Evrensel Başlık (Universal Frame Header)
-Tüm medya katmanlarında (`UDP`, `TCP`, `LoRa`, `Serial`) taşınan standart çekirdek başlıktır (`deos_frame.h`):
+Tüm medya katmanlarında (`UDP`, `USB_CDC`, `LoRa`) taşınan standart çekirdek başlıktır (`deos_frame.h`):
 
 ```
  Byte 0      Byte 1      Byte 2      Byte 3      Byte 4      Byte 5      Byte 6      Byte 7      Byte 8
@@ -85,16 +86,9 @@ Tüm medya katmanlarında (`UDP`, `TCP`, `LoRa`, `Serial`) taşınan standart ç
 ```
 
 * **Öncelik Seviyeleri (Priority):**
-  * `0x00`: `DEOS_PRIO_EMERGENCY` (E-STOP, acil güvenlik)
-  * `0x01`: `DEOS_PRIO_CONTROL` (Direksiyon açısı, gaz/fren talebi)
-  * `0x02`: `DEOS_PRIO_STATUS` (Geri bildirim, sensör telemetrisi)
-  * `0x03`: `DEOS_PRIO_CONFIG` (Parametre ayarları, debug)
+  * `0x00`: `EMERGENCY` | `0x01`: `CRITICAL_CONTROL` | `0x02`: `CONTROL` | `0x03`: `STATUS` | `0x04`: `CONFIG` | `0x05`: `NETWORK` | `0x06`: `LOW` | `0x07`: `BACKGROUND`
 * **Mesaj Sınıfları (Class):**
-  * `0x00`: `COMMAND` (Yapılacak eylem talebi)
-  * `0x01`: `REQUEST` (Bilgi isteme - Get)
-  * `0x02`: `RESPONSE` (Cevap paketi)
-  * `0x03`: `STATUS` (Periyodik yayın)
-  * `0x04`: `FAULT` (Hata bildirimi)
+  * `0x0`: `SAFETY` | `0x1`: `COMMAND` | `0x2`: `STATUS` | `0x3`: `EVENT` | `0x4`: `REQUEST` | `0x5`: `RESPONSE` | `0x6`: `CONFIG` | `0x7`: `NETWORK`
 
 ---
 
@@ -104,15 +98,15 @@ Takımlar arasında birim karmaşasını (örn: radyan mı derece mi, m/s mi km/
 
 | Sinyal Adı | Veri Tipi | Birim | Çarpan / Ölçek | Örnek Ham Değer | Gerçek Fiziksel Değer |
 |---|---|:---:|:---:|:---:|:---:|
-| **Hedef / Mevcut Hız** | `int32_t` | m/s | `0.01` ($10^{-2}$) | `500` | $5.00\text{ m/s}$ ($18\text{ km/h}$) |
+| **Hedef / Mevcut Hız** | `uint16_t` | m/s | `0.01` ($10^{-2}$) | `500` | $5.00\text{ m/s}$ ($18\text{ km/h}$) |
 | **Hedef / Mevcut İvme** | `int16_t` | m/s² | `0.01` ($10^{-2}$) | `150` | $1.50\text{ m/s}^2$ |
-| **Direksiyon Açısı** | `int16_t` | Derece (°) | `0.01` ($10^{-2}$) | `+1500` / `-1500` | $+15.00^\circ$ (Sol) / $-15.00^\circ$ (Sağ) |
+| **Direksiyon Açısı** | `int16_t` | Derece (°) | `0.01` ($10^{-2}$) | `+1500` / `-1500` | $+15.00^\circ$ / $-15.00^\circ$ |
 | **Tork / Gaz Talebi** | `uint16_t` | % | `0.01` ($10^{-2}$) | `10000` | $100.00\%$ |
-| **Fren Basıncı** | `uint16_t` | Bar | `0.1` ($10^{-1}$) | `250` | $25.0\text{ bar}$ |
-| **Batarya Paketi Voltajı** | `uint16_t` | Volt (V) | `0.01` ($10^{-2}$) | `5420` | $54.20\text{ V}$ |
+| **Fren Talebi** | `uint16_t` | % | `0.01` ($10^{-2}$) | `5000` | $50.00\%$ |
+| **Batarya Paketi Voltajı** | `uint16_t` | Volt (V) | `0.01` ($10^{-2}$) | `7200` | $72.00\text{ V}$ |
 | **Hücre Voltajı** | `uint16_t` | mV | `1.0` | `3650` | $3.650\text{ V}$ |
-| **Batarya Akımı** | `int16_t` | Amper (A) | `0.1` ($10^{-1}$) | `+350` / `-120` | $+35.0\text{ A}$ (Şarj) / $-12.0\text{ A}$ (Deşarj) |
-| **Sıcaklık** | `int8_t` | °C | `1.0` | `38` | $38^\circ\text{C}$ |
+| **Batarya Akımı** | `int16_t` | Amper (A) | `0.1` ($10^{-1}$) | `+350` / `-120` | $+35.0\text{ A}$ / $-12.0\text{ A}$ |
+| **BMS Sıcaklığı** | `int16_t` | °C | `0.1` ($10^{-1}$) | `385` | $38.5^\circ\text{C}$ |
 | **IMU İvme ($X, Y, Z$)** | `int16_t` | m/s² | `0.01` ($10^{-2}$) | `981` | $9.81\text{ m/s}^2$ |
 | **IMU Açısal Hız ($X, Y, Z$)** | `int16_t` | °/s | `0.01` ($10^{-2}$) | `250` | $2.50^\circ\text{/s}$ |
 
@@ -120,15 +114,16 @@ Takımlar arasında birim karmaşasını (örn: radyan mı derece mi, m/s mi km/
 
 ## 6. Kritik Sistem & Mimari Kuralları (Golden Rules)
 
-1. **Split Horizon Kuralı (Loopback Koruması):**
-   * STM32 Router, bir arayüzden (örn. LoRa) aldığı paketi **asla aynı arayüze geri basmaz**.
-   * *Test Tuzağı:* Yer İstasyonundan (0x02) ağ testi yaparken hedef adrese `0x02` yazarsanız router paketi çöpe atar! Test için her zaman hedef adrese **`DEOS_NODE_MAIN_STM32` (`0x03`)** yazıp PING atınız; STM32 size PONG cevabı üretir.
+1. **Split Horizon & Re-Broadcast Koruması:**
+   * STM32 Router, bir arayüzden (örn. LoRa) aldığı paketi **asla aynı arayüze geri basmaz**; ayrıca harici `GLOBAL_BROADCAST` içinde yerel handler'ların aynı `(service, command)` için ürettiği senkron re-broadcast yankılarını otomatik engeller (`DEOS_FAULT_ROUTER_LOOPBACK_DETECTED`).
+   * *Test Tuzağı:* Yer İstasyonundan (`0x02`) ağ testi yaparken hedef adrese `0x02` yazmayın; test için `DEOS_NODE_MAIN_STM32` (`0x03`) hedefine PING atın.
 2. **Broadcast Kullanımı:**
-   * **`0xFE` (`DEOS_NODE_CAN_BROADCAST`):** Saniyede 1 kez atılan `HEARTBEAT` gibi yüksek frekanslı rutin mesajlar için kullanılır. LoRa hattını tıkamamak için bu yayın **yalnızca donanımsal CAN-FD hattında** kalır.
-   * **`0xFF` (`DEOS_NODE_GLOBAL_BROADCAST`):** `E-STOP` ve Sistem Durumu (`SET_STATE`) gibi tüm araçların ve yer kontrolün anında duyması gereken kritik olaylar için kullanılır (CAN, LoRa, Ethernet hepsine basılır).
-3. **Aydınlatma (Lighting) Servis Rolü:**
-   * Araçta bağımsız bir "Lighting ECU" yoktur.
-   * Aydınlatmayı açıp kapatmak için `DEOS_NODE_MAIN_STM32` (`0x03`) hedef düğümüne `DEOS_SERVICE_LIGHTING` (`0x08`) servis komutu yollanır. STM32 üzerindeki transistör sürücüler farları/röleleri yakar.
-4. **Bellek Boyutu vs Hat Boyutu (Airtime Tasarrufu):**
-   * RAM'de azami struct boyutu 84 bayttır (`sizeof(deos_message_t)`).
-   * Ancak hat üzerinde (özellikle LoRa ve UDP/TCP) asla boş baytlar basılmaz; daima dinamik olarak **`8 + payload_len`** bayt aktarılır.
+   * **`0xFE` (`DEOS_NODE_CAN_BROADCAST`):** Açılış `STANDBY` heartbeat duyurusu ve uzak E-STOP CAN güvencesi için kullanılır (LoRa'ya çıkmaz).
+   * **`0xFF` (`DEOS_NODE_GLOBAL_BROADCAST`):** Acil `SAFE`/`FAULT` ve sistem geneli `SET_STATE` senkronizasyonu içindir.
+3. **Zorunlu `GET_NODE_INFO` & `GET_NET_STATS`:**
+   * Her birincil, hosted ve harici düğüm unicast `GET_NODE_INFO (0x06)` yanıtlamak zorundadır.
+   * Tüm `deos_core` düğümleri `DIAGNOSTIC / GET_NET_STATS (0x04)` ile kayıtlı hatlarının RX/TX/drop/CRC sayaçlarını 30 B Little-Endian yanıtla verir (kayıtlı olmayan hatlar için fault üretmeden `DEOS_RESULT_UNSUPPORTED` döner).
+4. **Aydınlatma (Lighting) Servis Rolü:**
+   * Araçta bağımsız bir "Lighting ECU" yoktur; `DEOS_SERVICE_LIGHTING (0x08)` komutları `DEOS_NODE_MAIN_STM32 (0x03)` hedefine gönderilir.
+5. **Dinamik Hat Boyutu (Airtime Tasarrufu):**
+   * Hat üzerinde asla boş baytlar basılmaz; daima **`9 + payload_len`** baytlık Universal Frame aktarılır.
