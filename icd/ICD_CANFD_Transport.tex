@@ -186,9 +186,8 @@ bayrakları aktiftir.
 
 Her düğümün CAN kontrolcüsü (STM32 FDCAN vb.), işlemciyi gereksiz kesmelerden (interrupt storm) korumak için donanımsal kabul filtreleri (acceptance filters) kullanır:
 \begin{itemize}
-    \item \textbf{Unicast Filtresi:} Destination = Kendi Node ID'si olan paketler kabul edilir.
-    \item \textbf{CAN Broadcast Filtresi:} Destination = \hex{FE} (\code{DEOS\_NODE\_CAN\_BROADCAST}) olan paketler kabul edilir.
-    \item \textbf{Global Broadcast Filtresi:} Destination = \hex{FF} (\code{DEOS\_NODE\_GLOBAL\_BROADCAST}) olan paketler kabul edilir.
+    \item \textbf{Uç Düğümler (Saf Unicast Filtreleri):} Yalnızca kendi birincil Node ID'si ve \code{deos\_register\_local\_node()} ile kayıtlı hosted mantıksal düğümlerinin Destination ID'leri için donanımsal kabul filtresi kurulur (broadcast filtresi kurulmaz; donanım slotları korunur).
+    \item \textbf{Router Düğümü (\code{MAIN\_STM32}):} Tüm 29-bit Extended CAN-FD çerçevelerini yönlendirmek ve User USB teşhis hattına aynalamak için promiscuous (açık) kabul filtresi kurar.
     \item Diğer tüm paketler donanım seviyesinde sessizce elenir.
 \end{itemize}
 

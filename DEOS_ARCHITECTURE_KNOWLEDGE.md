@@ -1,9 +1,9 @@
 # DEOS Firmware - Architectural Knowledge Base & Technical Context
 *Bu dosya, yapay zeka (AI) asistanların önceki oturumlarda öğrenilen kritik sistem mimarisini, iletişim kurallarını ve geçmişte çözülen darboğazları hatırlaması için hazırlanmıştır.*
 
-## 1. Network (Ağ) ve Broadcast Mimarisi
-- **Global Broadcast (0xFF):** Sisteme bağlı tüm arayüzlere (CAN-FD, LoRa UART, Ethernet) gönderilir. Acil durumlar (E-STOP) ve State (Durum) değişiklikleri gibi tüm araçların ve yer istasyonlarının anında duyması gereken kritik komutlar için kullanılır.
-- **CAN Broadcast (0xFE):** Sadece donanımsal CAN-FD hattına gönderilir. LoRa (Havadan iletişim) gibi dar bant genişliğine (2.4 kbps) sahip kanalları felç etmemek için, saniyede bir atılan `HEARTBEAT` gibi yüksek frekanslı rutin mesajlar **sadece** CAN Broadcast üzerinden yapılır.
+## 1. Network (Ağ) ve Full-Unicast Mimarisi
+- **Saf Unicast (Full-Unicast):** DEOS ağındaki tüm mesajlar kesinlikle tekil hedefe (`src -> dst`) gider; `0xFE` ve `0xFF` broadcast adresleri devre dışıdır (`deos_send` ve `deos_router` tarafından reddedilir).
+- **Durum ve Acil Yayılım:** Operatör/otonomi `SET_STATE` komutları doğrudan `MAIN_STM32 (0x03)` hedefine gider; `MainApp::propagate_state_unicast()` durum değişimlerini tüm kritik ECU'lara, `BMS_GATEWAY`'e, yerel `IMU`'ya, `ROS_BRIDGE`'e ve `GROUND_CONTROL`'e unicast dağıtır. Uç düğümlerdeki kritik arızalar (`FAULT`/`SAFE`) `DEOS_PRIO_EMERGENCY` unicast ile `MAIN_STM32`'ye bildirilir; açılış Heartbeat'leri de `MAIN_STM32` hedefine unicast gider.
 
 ## 2. LoRa ve UART Optimizasyonları (Zero-Latency)
 - LoRa (Ebyte) haberleşmesi STM32 ile **115200 baud** üzerinden donanım kesmesiyle (Interrupt) konuşur. Havadaki aktarım (Air Rate) kirliliğe karşı **2.4 kbps** gibi yavaş bir hıza ayarlıdır.
@@ -16,9 +16,12 @@
 - **Doğru Test:** Yer Kontrol (0x02), Ana Beyin'e (STM32 -> 0x03) PING atmalıdır. STM32 bu PING'i alır, işler ve 0x02'ye PONG olarak cevap üretip LoRa'dan geri gönderir.
 
 ## 4. Routing Policy (Yönlendirme Politikası)
-`MainApp.cpp` içerisindeki `c_routing_policy` güncel adres atamaları:
+`TransportManager::routing_policy` güncel adres atamaları:
+- `DEOS_NODE_MAIN_STM32 (0x03)`, `DEOS_NODE_IMU (0x13)` -> `DEOS_TRANSPORT_LOCAL`
 - `DEOS_NODE_GROUND_CONTROL (0x02)` -> `DEOS_TRANSPORT_UART_LORA` üzerinden haberleşir. Python test araçları (Yer Kontrol) bu kimliği kullanır.
-- `DEOS_NODE_DIAG_TOOL (0xF0)` -> `DEOS_TRANSPORT_ETH_TEXTUAL` üzerinden haberleşir.
+- `DEOS_NODE_ROS_BRIDGE (0x04)` -> `DEOS_TRANSPORT_ETH_ROS_BRIDGE` (Ethernet Connected-UDP Port 5001) üzerinden haberleşir.
+- `DEOS_NODE_DIAG_TOOL (0xF0)` -> `DEOS_TRANSPORT_USB_CDC` (User USB CDC ACM + pasif trafik aynası) üzerinden haberleşir.
+- `DEOS_NODE_TRACTION (0x10)` .. `DEOS_NODE_BMS_GATEWAY (0x30)` -> `DEOS_TRANSPORT_CAN_FD` üzerinden haberleşir.
 
 ## 5. Python Araçları (Tools)
 - `lora_config/module_config.py`: Yalnızca Ebyte donanımının (M0=1, M1=1 modunda) Baudrate ve Kanal (Channel 23 vb.) ayarlarını yapmak içindir.

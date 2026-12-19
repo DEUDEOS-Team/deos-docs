@@ -25,8 +25,7 @@ Bu doküman; **Firmware (STM32)**, **Otonom Sürüş (ROS 2)**, **Yer Kontrol İ
 | `0x21` | `DEOS_NODE_BMS_AUX` | Sanal / Hosted | BMS Gateway Üzerinde Lokal (7S / 25.2 V) | BMS (`0x04`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
 | `0x30` | `DEOS_NODE_BMS_GATEWAY` | Fiziksel Cihaz | CAN Gateway Donanımı (CAN-FD + Daly CAN) | SYSTEM (`0x00`), DIAGNOSTIC (`0x06`), Classic CAN Köprüsü |
 | `0xF0` | `DEOS_NODE_DIAG_TOOL` | Sanal / Test | User USB CDC ACM / CAN-FD Teşhis Aracı | SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
-| `0xFE` | `DEOS_NODE_CAN_BROADCAST` | Mantıksal Yayın | Yalnızca CAN-FD Omurgası | Yalnızca CAN Hattına Yayın (Boot Heartbeat, Remote E-STOP) |
-| `0xFF` | `DEOS_NODE_GLOBAL_BROADCAST`| Mantıksal Yayın | Tüm Ağ (CAN, LoRa, Ethernet, USB) | Tüm Sisteme Genel Yayın (E-STOP, State Değişimi) |
+| `0xFE`..`0xFF` | *(Rezerve)* | Devre Dışı | — | Full-unicast mimaride broadcast kapalıdır (`deos_send`/`deos_router` reddeder) |
 
 ---
 
@@ -49,9 +48,9 @@ Bu doküman; **Firmware (STM32)**, **Otonom Sürüş (ROS 2)**, **Yer Kontrol İ
 ## 3. Taşıma Ortamları, Portlar ve Parametreler (`deos_transport_t`)
 
 ```
-[ROS 2 Otonom / RPi]        [Teşhis / Web Serial]         [Yer İstasyonu / GUI]
-     │ Connected-UDP 5001          │ User USB CDC ACM            │ LoRa (115200 Baud)
-     ▼ (0x03)                      ▼ (0x02 + Traffic Mirror)     ▼ (0x04)
+[ROS 2 Otonom / RPi]        [Yer İstasyonu / GUI]        [Teşhis / Web Serial]
+     │ Connected-UDP 5001          │ LoRa (115200 Baud)         │ User USB CDC ACM
+     ▼ (0x02)                      ▼ (0x03)                     ▼ (0x04 + Traffic Mirror)
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                          DEOS_NODE_MAIN_STM32 (0x03)                        │
 │                           Merkezi Ağ Yönlendirici                           │
@@ -66,9 +65,9 @@ Bu doküman; **Firmware (STM32)**, **Otonom Sürüş (ROS 2)**, **Yer Kontrol İ
 | ID | Ortam | Protokol / Fiziksel | Port / Parametre | Çerçeveleme (Framing) Kuralı |
 |:---:|---|---|---|---|
 | `0x01` | **Araç İçi Omurga (`CAN_FD`)** | CAN-FD Fiziksel Katman | 500 kbps Nominal / 2 Mbps Data (BRS) | 29-bit Extended CAN ID + 4B Common Header + N Byte Payload |
-| `0x02` | **Teşhis & Aynalama (`USB_CDC`)** | User USB CDC ACM (PA11/PA12) | 115200 / USB Full-Speed (Mirror Tap) | `[0xAA 0x55] [Flag] [Len] [9+N Universal Frame] [CRC16_LE]` |
-| `0x03` | **ROS 2 Köprüsü (`ETH_ROS_BRIDGE`)** | Ethernet Connected-UDP (`CONFIG_NET_TCP=n`) | `192.168.1.10:5001 <-> 192.168.1.20:5001` | `[1B Length] [9+N Universal Frame]` *(SO_SNDTIMEO=50 ms)* |
-| `0x04` | **Yer Kontrolü (`UART_LORA`)** | LoRa / UART Seri Port | 115200 Baud, Kanal 23, 2.4 kbps | `[0xAA 0x55] [Flag] [Len] [9+N Universal Frame] [CRC16_LE]` |
+| `0x02` | **ROS 2 Köprüsü (`ETH_ROS_BRIDGE`)** | Ethernet Connected-UDP (`CONFIG_NET_TCP=n`) | `192.168.1.10:5001 <-> 192.168.1.20:5001` | `[1B Length] [9+N Universal Frame]` *(SO_SNDTIMEO=50 ms)* |
+| `0x03` | **Yer Kontrolü (`UART_LORA`)** | LoRa / UART Seri Port | 115200 Baud, Kanal 23, 2.4 kbps | `[0xAA 0x55] [Flag] [Len] [9+N Universal Frame] [CRC16_LE]` |
+| `0x04` | **Teşhis & Aynalama (`USB_CDC`)** | User USB CDC ACM (PA11/PA12) | 115200 / USB Full-Speed (Mirror Tap) | `[0xAA 0x55] [Flag] [Len] [9+N Universal Frame] [CRC16_LE]` |
 
 ---
 
@@ -114,12 +113,13 @@ Takımlar arasında birim karmaşasını (örn: radyan mı derece mi, m/s mi km/
 
 ## 6. Kritik Sistem & Mimari Kuralları (Golden Rules)
 
-1. **Split Horizon & Re-Broadcast Koruması:**
-   * STM32 Router, bir arayüzden (örn. LoRa) aldığı paketi **asla aynı arayüze geri basmaz**; ayrıca harici `GLOBAL_BROADCAST` içinde yerel handler'ların aynı `(service, command)` için ürettiği senkron re-broadcast yankılarını otomatik engeller (`DEOS_FAULT_ROUTER_LOOPBACK_DETECTED`).
+1. **Saf Unicast (Full-Unicast) & Split Horizon Koruması:**
+   * DEOS protokolü saf unicast (`src -> dst`) çalışır; `0x00` ve `0xFE..0xFF` rezerve hedef adresleri `deos_send()` ve `deos_router` tarafından doğrudan reddedilir.
+   * STM32 Router, bir arayüzden (örn. LoRa) aldığı paketi **asla aynı arayüze geri basmaz** (`DEOS_FAULT_ROUTER_LOOPBACK_DETECTED`).
    * *Test Tuzağı:* Yer İstasyonundan (`0x02`) ağ testi yaparken hedef adrese `0x02` yazmayın; test için `DEOS_NODE_MAIN_STM32` (`0x03`) hedefine PING atın.
-2. **Broadcast Kullanımı:**
-   * **`0xFE` (`DEOS_NODE_CAN_BROADCAST`):** Açılış `STANDBY` heartbeat duyurusu ve uzak E-STOP CAN güvencesi için kullanılır (LoRa'ya çıkmaz).
-   * **`0xFF` (`DEOS_NODE_GLOBAL_BROADCAST`):** Acil `SAFE`/`FAULT` ve sistem geneli `SET_STATE` senkronizasyonu içindir.
+2. **Merkezi Unicast Durum & Acil Durum Dağıtımı:**
+   * **Açılış Heartbeat:** Uç düğümler açılış `STANDBY` heartbeat'ini doğrudan `DEOS_NODE_MAIN_STM32` (`0x03`) hedefine unicast gönderir.
+   * **E-STOP / Sistem Geneli `SET_STATE`:** `MAIN_STM32`, hedef düğüm listesine (`BMS_MAIN`, `BMS_AUX`, `BMS_GATEWAY`, `TRACTION`, `BRAKE`, `STEERING`, yerel `IMU`, `ROS_BRIDGE`, `GROUND_CONTROL`) tekil unicast `SET_STATE` dağıtır; herhangi bir uç düğüm `CRITICAL` arıza üretirse acil `DEOS_PRIO_EMERGENCY` unicast ile `MAIN_STM32`'ye tırmandırır.
 3. **Zorunlu `GET_NODE_INFO` & `GET_NET_STATS`:**
    * Her birincil, hosted ve harici düğüm unicast `GET_NODE_INFO (0x06)` yanıtlamak zorundadır.
    * Tüm `deos_core` düğümleri `DIAGNOSTIC / GET_NET_STATS (0x04)` ile kayıtlı hatlarının RX/TX/drop/CRC sayaçlarını 30 B Little-Endian yanıtla verir (kayıtlı olmayan hatlar için fault üretmeden `DEOS_RESULT_UNSUPPORTED` döner).

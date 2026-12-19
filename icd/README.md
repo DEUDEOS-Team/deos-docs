@@ -86,9 +86,8 @@ DEOS mimarisinde düğümler fiziksel/mantıksal adresleri temsil ederken; servi
 | `DEOS_NODE_BMS_MAIN` | `0x20` | Sanal / Hosted | BMS (`0x04`), SYSTEM (`0x00`) | BMS Gateway üzerinde koşan Ana Batarya Daly Proxy Düğümü |
 | `DEOS_NODE_BMS_AUX` | `0x21` | Sanal / Hosted | BMS (`0x04`), SYSTEM (`0x00`) | BMS Gateway üzerinde koşan Yardımcı Batarya Daly Proxy Düğümü |
 | `DEOS_NODE_BMS_GATEWAY` | `0x30` | Fiziksel Cihaz | SYSTEM (`0x00`), Classic CAN Köprüsü | Classic CAN -- CAN-FD Ağ Geçidi (Gateway) |
-| `DEOS_NODE_DIAG_TOOL` | `0xF0` | Sanal / Test | SYSTEM (`0x00`), DIAGNOSTIC (`0x07`) | Harici Teşhis / Test Cihazı (Ethernet) |
-| `DEOS_NODE_CAN_BROADCAST` | `0xFE` | Mantıksal Yayın | Tüm Servisler | Yalnızca CAN-FD Hattı Yayını (Heartbeat vb.) |
-| `DEOS_NODE_GLOBAL_BROADCAST` | `0xFF` | Mantıksal Yayın | Tüm Servisler | Tüm Fiziksel Hatlara Genel Yayın (E-STOP, State) |
+| `DEOS_NODE_DIAG_TOOL` | `0xF0` | Sanal / Test | SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) | Harici Teşhis / Test Cihazı (User USB CDC / CAN-FD) |
+| *(Rezerve)* | `0xFE..0xFF` | Devre Dışı | -- | Full-unicast mimaride broadcast devre dışıdır (`deos_send`/`deos_router` reddeder) |
 
 > **Önemli Not (Aydınlatma Servisi):** Aydınlatma bağımsız bir mikrodenetleyici düğümü değildir. `DEOS_NODE_MAIN_STM32` (`0x03`) düğümüne gönderilen `DEOS_SERVICE_LIGHTING` (`0x08`) servis mesajları ile ana beyin üzerindeki transistör/röle sürücüleri tetiklenir.
 

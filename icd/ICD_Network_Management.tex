@@ -79,6 +79,7 @@ v1.1 & 13 Ekim 2026 & Emir Arkalı & Sürüm 1.1 standardizasyonu, kurumsal üst
 v1.2 & 15 Ekim 2026 & Emir Arkalı & Düğüm bilgisi sorgulama (GET\_NODE\_INFO) istek ve 20 baytlık standart cevap formatı eklendi. \\
 v1.3 & 15 Ekim 2026 & Emir Arkalı & Dinamik telemetri ve durum aboneliği (SUBSCRIBE/UNSUBSCRIBE) mekanizması ve çoklu abone kuralları eklendi. \\
 v1.4 & 15 Ekim 2026 & Emir Arkalı & Değişim bazlı (On-Change / Event-Driven) telemetri abonelik modu (\code{interval\_ms = 0xFFFF}) tanımlandı. \\
+v1.5 & 20 Aralık 2026 & Emir Arkalı & Full-unicast mimari uyumu: açılış Heartbeat hedefi \code{DEOS\_NODE\_MAIN\_STM32} unicast olarak güncellendi; \hex{FE}--\hex{FF} rezerve adresler tüm komutlarda reddedilir. \\
 v1.5 & 26 Kasım 2026 & Emir Arkalı & Protokol v1.2 (\hex{12}) geçişi. SUBSCRIBE 5-baytlık tel yanıtı (\code{deos\_subscribe\_resp\_payload}) \code{deos-core} implementasyonu ile hizalandı. \\
 v1.6 & 20 Aralık 2026 & Emir Arkalı & Her birincil, hosted ve harici düğüm için \code{GET\_NODE\_INFO} zorunluluğu ve açık \code{deos\_set\_node\_info[\_for\_node]()} kuralı eklendi; Textual referansı \code{DIAG\_TOOL} (USB CDC) olarak güncellendi. \\
 \bottomrule
@@ -238,19 +239,21 @@ Bu yöntem node'lar arasında saat senkronizasyonu gerektirmez. Timeout süresi 
 uygulama gereksinimine göre ayrıca tanımlanabilir; v0.3 kapsamında tek bir global timeout
 süresi dondurulmamıştır.
 
-\subsection{Broadcast PING Kuralı}
+\subsection{Unicast PING Kuralı}
 
-\code{DEOS\_CMD\_SYSTEM\_PING} mesajı v1.2 protokolünde yalnızca unicast Destination Node
-ile kullanılmalıdır. \code{Destination = DEOS\_NODE\_GLOBAL\_BROADCAST} veya \code{DEOS\_NODE\_CAN\_BROADCAST} ile PING gönderimi geçersizdir.
-Bu kural, çok sayıda node'un aynı anda PONG üretmesinden doğacak response burst trafiğini
-önlemek için tanımlanmıştır.
+\code{DEOS\_CMD\_SYSTEM\_PING} mesajı yalnızca geçerli unicast Destination Node adresleriyle
+kullanılabilir. Rezerve/geçersiz adreslere (\hex{00}, \hex{FE}, \hex{FF}) PING gönderimi
+\code{deos\_send} ve \code{deos\_router} tarafından reddedilir.
 
 Bir uygulama tüm node'ların erişilebilirliğini taramak istiyorsa her hedef Node ID için ayrı
 unicast PING işlemi başlatmalıdır.
 
 \subsection{HEARTBEAT Mesaj Formatı}
 
-HEARTBEAT, bir node'un periyodik veya olay tabanlı olarak kendi yaşam bilgisini yayınlamasıdır.
+HEARTBEAT, bir node'un periyodik (abonelik tabanlı) veya açılışta (\code{INIT $\rightarrow$ STANDBY})
+kendi yaşam bilgisini unicast olarak bildirmesidir. Uç düğümlerin açılış duyuru Heartbeat'i
+doğrudan \code{DEOS\_NODE\_MAIN\_STM32} (\hex{03}) hedefine, abonelik Heartbeat'leri ise ilgili
+abonenin unicast Node ID'sine gönderilir.
 PING--PONG ise belirli bir node'un başka belirli bir node'a aktif erişilebilirlik sorgusu
 yapmasıdır. Bu iki mekanizma birbirinin yerine kullanılmaz.
 
@@ -310,11 +313,9 @@ Byte & Alan & Tip & Açıklama \\
 \end{center}
 
 \subsubsection{Unicast Zorunluluğu}
-Tıpkı PING mekanizmasında olduğu gibi, \code{DEOS\_CMD\_SYSTEM\_GET\_NODE\_INFO} istekleri
-yalnızca \textbf{Unicast} hedef adreslerle (\code{Destination != DEOS\_NODE\_GLOBAL\_BROADCAST} ve
-\code{Destination != DEOS\_NODE\_CAN\_BROADCAST}) gönderilmelidir. Broadcast olarak atılan istekler,
-özellikle CAN-FD ve LoRa hattında aynı anda çok sayıda düğümün cevap üretmesine (response burst/collision)
-ve bant genişliğinin kilitlenmesine neden olacağı için kabul edilmez.
+DEOS full-unicast mimarisinde \code{DEOS\_CMD\_SYSTEM\_GET\_NODE\_INFO} istekleri yalnızca
+geçerli \textbf{Unicast} hedef adreslerle (\code{Destination != 0x00} ve \code{Destination < 0xFE})
+gönderilebilir. Rezerve \hex{FE}/\hex{FF} adreslerine gönderilen istekler çekirdek tarafından reddedilir.
 
 \subsection{Cevap (RESPONSE) Mesaj Formatı}
 

@@ -86,7 +86,7 @@ $$\text{Donanımsal E-STOP} > \text{Yer Kontrolü (LoRa)} > \text{Sistem Arızas
 
 1. **Donanımsal E-STOP (Öncelik: 1 - En Yüksek):**
    * Araçtaki mantar butona basıldığı anda Main STM32 mikrodenetleyicisi `SafetyManager` donanımsal kesmesiyle `DEOS_STATE_SAFE` durumuna geçer.
-   * `0xFF` (Global Broadcast) ile Traction ve Brake ECU'larına acil duruş gider. ROS 2'nin bu durumu geçersiz kılma yetkisi **yoktur**.
+   * `MAIN_STM32`, yüksek öncelikli (`DEOS_PRIO_EMERGENCY`) saf unicast `SET_STATE(SAFE)` komutlarıyla Traction, Brake, Steering ve BMS düğümlerine anında acil duruş dağıtır. ROS 2'nin bu durumu geçersiz kılma yetkisi **yoktur**.
 2. **Yer İstasyonu Müdahalesi (Öncelik: 2):**
    * LoRa üzerinden gelen durdurma komutu ROS 2 hareket komutlarını anında ezer.
 3. **Zaman Aşımı / Bağlantı Kopması Failsafe'i (Öncelik: 3):**

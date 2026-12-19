@@ -69,7 +69,7 @@ DEOS ekosisteminde kalibrasyon işlemleri \code{DEOS\_SERVICE\_CALIBRATION} (\he
 DEOS ağında tek bir global durum otoritesi vardır: \code{DEOS\_NODE\_MAIN\_STM32} (\hex{03}).
 \begin{itemize}
     \item Hiçbir alt düğüm kendi başına \code{DEOS\_STATE\_CALIBRATING} durumuna geçemez; \code{NetworkMonitor} global durumdan sapan düğümleri geri zorlar.
-    \item Kalibrasyon oturumu başlatılırken \code{MAIN\_STM32}, ön koşulları doğruladıktan sonra tüm ağa \code{DEOS\_NODE\_GLOBAL\_BROADCAST} (\hex{FF}) ile \code{SET\_STATE(DEOS\_STATE\_CALIBRATING)} yayınlar.
+    \item Kalibrasyon oturumu başlatılırken \code{MAIN\_STM32}, ön koşulları doğruladıktan sonra araçtaki tüm düğümlere unicast fan-out ile \code{SET\_STATE(DEOS\_STATE\_CALIBRATING)} gönderir.
     \item \code{CALIBRATING} durumuna yalnızca \code{DEOS\_STATE\_STANDBY} (\hex{01}) durumundan geçilebilir. \code{ACTIVE}, \code{READY}, \code{SAFE} veya \code{FAULT} durumlarında gelen \code{CAL\_START} istekleri \code{DEOS\_RESULT\_NOT\_ALLOWED} (\hex{04}) ile reddedilir.
     \item Kalibrasyon sırasında fiziksel E-STOP basılırsa veya kritik arıza oluşursa \code{MAIN\_STM32} aktif kalibrasyonu derhal iptal eder (\code{CAL\_ABORT}) ve tüm sistemi \code{DEOS\_STATE\_SAFE} (\hex{05}) durumuna geçirir.
 \end{itemize}

@@ -66,7 +66,7 @@ v1.1 & 13 Ekim 2026 & Emir Arkalı & Sürüm 1.1 standardizasyonu, kurumsal üst
 v1.2 & 15 Ekim 2026 & Emir Arkalı & Abonelik ve Ağ Yönetimi (Subscription Engine) spesifik hata kodları (\hex{0010}--\hex{0014}) eklendi. \\
 v1.3 & 22 Ekim 2026 & Emir Arkalı & Çekirdek ve taşıyıcı katmanları (Router, Protokol, CAN-FD, LoRa, Ethernet, Dispatcher) hata kodları (\hex{0020}--\hex{00A2}) eklendi. \\
 v1.4 & 26 Kasım 2026 & Emir Arkalı & Protokol v1.2 (\hex{12}) geçişi. Node-specific fault namespace kaldırılıp tek global 16-bit alan bloklu \code{deos\_fault\_id\_t} registry'sine geçildi; tüm tel seviyesi fault sabitleri ve \code{deos\_fault\_name()} SSOT olarak \code{deos-protocol}'e taşındı. \\
-v1.5 & 20 Aralık 2026 & Emir Arkalı & Hat bazlı çalışma zamanı ağ istatistikleri ve \code{DEOS\_CMD\_DIAG\_GET\_NET\_STATS} (\hex{04}) sorgu/cevap sözleşmesi (30 bayt Little-Endian payload, kayıtlı hat filtresi ve \code{UNSUPPORTED} davranışı) eklendi; \hex{0023} Split Horizon re-broadcast koruması güncellendi. \\
+v1.5 & 20 Aralık 2026 & Emir Arkalı & Hat bazlı çalışma zamanı ağ istatistikleri ve \code{DEOS\_CMD\_DIAG\_GET\_NET\_STATS} (\hex{04}) sorgu/cevap sözleşmesi (30 bayt Little-Endian payload, kayıtlı hat filtresi ve \code{UNSUPPORTED} davranışı) eklendi; full-unicast mimaride \hex{0011} legacy/rezerve işaretlendi ve \hex{0023} güncellendi. \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -251,7 +251,7 @@ Aşağıdaki fault ID'leri \code{deos-protocol/include/deos/deos\_icd.h} içeris
 \multicolumn{3}{c}{\textbf{Telemetri \& Abonelik Hataları (0x0010 -- 0x001F)}} \\
 \midrule
 \hex{0010} & DEOS\_FAULT\_SUB\_TABLE\_FULL & Abonelik tablosu kapasite aşımı \\
-\hex{0011} & DEOS\_FAULT\_SUB\_BROADCAST\_REJECTED & Broadcast hedefine abonelik reddedildi \\
+\hex{0011} & DEOS\_FAULT\_SUB\_BROADCAST\_REJECTED & (Rezerve / Legacy) Broadcast hedefine abonelik reddi \\
 \hex{0012} & DEOS\_FAULT\_SUB\_MALFORMED\_PAYLOAD & Abonelik paket boyutu/alanı geçersiz \\
 \hex{0013} & DEOS\_FAULT\_SUB\_HANDLER\_NOT\_FOUND & Abone olunmak istenen handler tanımsız \\
 \hex{0014} & DEOS\_FAULT\_SUB\_DISPATCH\_FAILED & Sentetik abonelik periyot tetiklemesi başarısız \\
@@ -414,7 +414,7 @@ Abonelik motoru (\texttt{DEOS\_CMD\_SYSTEM\_SUBSCRIBE} ve \texttt{DEOS\_CMD\_SYS
 
 \begin{itemize}
     \item \textbf{0x0010 -- Subscription Table Full}: Node üzerinde aynı anda tutulabilecek maksimum abonelik sayısı (\texttt{DEOS\_MAX\_SUBSCRIPTIONS}, varsayılan 8) aşıldığında üretilir. Abone olmak isteyen düğüme \texttt{DEOS\_RESULT\_BUSY} cevabı dönülür.
-    \item \textbf{0x0011 -- Subscription Broadcast Rejected}: Bir düğüm global broadcast (\hex{FF}) veya CAN broadcast (\hex{FE}) adresine subscribe veya unsubscribe isteği gönderdiğinde veya istemci API'sinden broadcast istendiğinde üretilir. Abonelikler kesinlikle unicast olmak zorundadır.
+    \item \textbf{0x0011 -- Subscription Broadcast Rejected (Rezerve / Legacy)}: Eski broadcast destekli sürümlerden kalan fault kodudur; full-unicast mimaride \hex{FE}--\hex{FF} hedefleri doğrudan \code{-EINVAL} ile reddedilir, fault ID numarası uyumluluk amacıyla rezerve tutulur.
     \item \textbf{0x0012 -- Subscription Malformed Payload}: Gelen subscribe veya unsubscribe mesajının data uzunluğu ICD standardında tanımlanan struct boyutundan küçük veya alanları geçersiz olduğunda üretilir.
     \item \textbf{0x0013 -- Subscription Handler Not Found}: Abone olunmak istenen servis veya komut hedef node'un dispatcher tablosunda kayıtlı olmadığında veya periyodik tetiklenme anında handler kaybolduğunda üretilir.
     \item \textbf{0x0014 -- Subscription Dispatch Failed}: Periyot zamanlayıcısı tetiklendiğinde uygulama katmanının kayıtlı callback'i negatif hata kodu döndürdüğünde veya yanıt iletimi başarısız olduğunda üretilir.
@@ -428,7 +428,7 @@ Router altyapısı paketlerin çoklu taşıyıcı hatlar (CAN-FD, UART/LoRa, Eth
     \item \textbf{0x0020 -- Router No Policy}: Düğüm yönlendirme mekanizmasına bir route policy fonksiyonu atanmadığında üretilir.
     \item \textbf{0x0021 -- Router Unmapped Route}: Hedef düğüm adresi rota tablosunda veya yönlendirme politikasında tanımlı değilse paket düşürülür (DROP) ve bu hata tetiklenir.
     \item \textbf{0x0022 -- Router TRP Unavailable}: Yönlendirilmek istenen taşıyıcı hat (transport) başlatılmamış, kopmuş veya iletim callback'i bulunmuyorsa üretilir.
-    \item \textbf{0x0023 -- Router Loopback Detected (Split Horizon)}: Bir paket geldiği fiziksel hatta geri yönlendirilmeye çalışıldığında veya dışarıdan gelen bir \code{GLOBAL\_BROADCAST} işlenirken yerel bir handler aynı \code{(service, command)} için senkron re-broadcast ürettiğinde döngü/çift yayını engellemek amacıyla paket düşürülür ve Split Horizon ihlali olarak kaydedilir.
+    \item \textbf{0x0023 -- Router Loopback Detected (Split Horizon)}: Bir paket geldiği fiziksel hatta geri yönlendirilmeye çalışıldığında döngüyü engellemek amacıyla paket düşürülür (aynı hat içi CAN-to-CAN trafik yine de pasif teşhis aynasına kopyalanabilir).
     \item \textbf{0x0024 -- Router Queue Full}: Taşıyıcı katmanlara iletilmek üzere kuyruğa alınan paket sayısı kuyruk derinliğini aştığında üretilir.
     \item \textbf{0x0025 -- Router Source Spoofing}: Gelen çerçevenin \code{source} alanı, geldiği fiziksel taşıyıcı hat (\code{incoming\_transport}) için tanımlı kaynak kimliğiyle uyuşmadığında (ör. yerel/hosted düğüm veya farklı hat kimliği taklidi) üretilir ve paket yönlendirilmeden düşürülür.
     \item \textbf{0x0026 -- Router Access Denied}: Kaynak düğüm fiziksel hat doğrulamasından geçse dahi, rolü talep ettiği komut veya servis (\code{CLEAR\_FAULTS}, \code{CALIBRATION}, \code{CONFIG}, aktüatör komutları vb.) için yetkili değilse üretilir ve paket düşürülür.
@@ -838,9 +838,9 @@ otomatik olarak yanıtlanır.
 \midrule
 \hex{00} & \code{DEOS\_TRANSPORT\_LOCAL}          & Yerel/dahili mesajlaşma (yalnızca tekil sorguda) \\
 \hex{01} & \code{DEOS\_TRANSPORT\_CAN\_FD}        & Araç içi CAN-FD omurgası \\
-\hex{02} & \code{DEOS\_TRANSPORT\_USB\_CDC}       & User USB CDC ACM teşhis ve trafik aynalama hattı \\
-\hex{03} & \code{DEOS\_TRANSPORT\_ETH\_ROS\_BRIDGE} & Ethernet Connected-UDP ROS 2 köprü hattı (Port 5001) \\
-\hex{04} & \code{DEOS\_TRANSPORT\_UART\_LORA}     & LoRa / UART yer kontrol telemetri hattı \\
+\hex{02} & \code{DEOS\_TRANSPORT\_ETH\_ROS\_BRIDGE} & Ethernet Connected-UDP ROS 2 köprü hattı (Port 5001) \\
+\hex{03} & \code{DEOS\_TRANSPORT\_UART\_LORA}     & LoRa / UART yer kontrol telemetri hattı \\
+\hex{04} & \code{DEOS\_TRANSPORT\_USB\_CDC}       & User USB CDC ACM teşhis ve trafik aynalama hattı \\
 \hex{FF} & \code{DEOS\_TRANSPORT\_UNKNOWN}        & Tüm kayıtlı fiziksel hatları sorgulama / Liste Sonu (Sentinel) \\
 \bottomrule
 \end{tabular}
@@ -852,7 +852,7 @@ otomatik olarak yanıtlanır.
 Message Class = DEOS_CLASS_REQUEST (0x04)
 Service       = DEOS_SERVICE_DIAGNOSTIC (0x06)
 Command       = DEOS_CMD_DIAG_GET_NET_STATS (0x04)
-Destination   = Unicast hedef node (0xFE / 0xFF broadcast yoksayilir)
+Destination   = Unicast hedef node (0x00 ve 0xFE-0xFF rezerve hedefler reddedilir)
 \end{lstlisting}
 
 \begin{itemize}
