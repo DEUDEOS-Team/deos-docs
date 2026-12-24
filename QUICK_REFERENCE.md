@@ -40,7 +40,7 @@ Bu doküman; **Firmware (STM32)**, **Otonom Sürüş (ROS 2)**, **Yer Kontrol İ
 | `0x03` | `DEOS_SERVICE_BRAKE` | Fren basıncı, park freni, prefill, aktüatör pozisyonu |
 | `0x04` | `DEOS_SERVICE_BMS` | Paket durumu, hücre voltajları, sıcaklıklar, balans durumu |
 | `0x05` | `DEOS_SERVICE_CALIBRATION` | Kalibrasyon rutinleri (`START`/`ABORT`/`GET_STATUS`/`SAVE`/`CLEAR`) |
-| `0x06` | `DEOS_SERVICE_DIAGNOSTIC` | `GET_HEALTH (0x01)`, `GET_FAULTS (0x02)`, `CLEAR_FAULTS (0x03)`, `GET_NET_STATS (0x04)` |
+| `0x06` | `DEOS_SERVICE_DIAGNOSTIC` | `GET_HEALTH (0x01)`, `GET_FAULTS (0x02)`, `CLEAR_FAULTS (0x03)`, `GET_NET_STATS (0x04)`, `FAULT_EVENT (0x05)` |
 | `0x07` | `DEOS_SERVICE_SENSORS` | IMU 9-eksen ivme/jiro/manyetometre (`IMU_DATA = 0x01`) |
 | `0x08` | `DEOS_SERVICE_LIGHTING` | Farlar, sinyaller, fren lambası (Hedef: `DEOS_NODE_MAIN_STM32`) |
 
@@ -49,9 +49,9 @@ Bu doküman; **Firmware (STM32)**, **Otonom Sürüş (ROS 2)**, **Yer Kontrol İ
 ## 3. Taşıma Ortamları, Portlar ve Parametreler (`deos_transport_t`)
 
 ```
-[ROS 2 Otonom / RPi]        [Teşhis / Web Serial]         [Yer İstasyonu / GUI]
-     │ Connected-UDP 5001          │ User USB CDC ACM            │ LoRa (115200 Baud)
-     ▼ (0x03)                      ▼ (0x02 + Traffic Mirror)     ▼ (0x04)
+[ROS 2 Otonom / RPi]        [Yer İstasyonu / GUI]        [Teşhis / Web Serial]
+     │ Connected-UDP 5001          │ LoRa (115200 Baud)         │ User USB CDC ACM
+     ▼ (0x02)                      ▼ (0x03)                     ▼ (0x04 + Traffic Mirror)
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                          DEOS_NODE_MAIN_STM32 (0x03)                        │
 │                           Merkezi Ağ Yönlendirici                           │
@@ -66,9 +66,9 @@ Bu doküman; **Firmware (STM32)**, **Otonom Sürüş (ROS 2)**, **Yer Kontrol İ
 | ID | Ortam | Protokol / Fiziksel | Port / Parametre | Çerçeveleme (Framing) Kuralı |
 |:---:|---|---|---|---|
 | `0x01` | **Araç İçi Omurga (`CAN_FD`)** | CAN-FD Fiziksel Katman | 500 kbps Nominal / 2 Mbps Data (BRS) | 29-bit Extended CAN ID + 4B Common Header + N Byte Payload |
-| `0x02` | **Teşhis & Aynalama (`USB_CDC`)** | User USB CDC ACM (PA11/PA12) | 115200 / USB Full-Speed (Mirror Tap) | `[0xAA 0x55] [Flag] [Len] [9+N Universal Frame] [CRC16_LE]` |
-| `0x03` | **ROS 2 Köprüsü (`ETH_ROS_BRIDGE`)** | Ethernet Connected-UDP (`CONFIG_NET_TCP=n`) | `192.168.1.10:5001 <-> 192.168.1.20:5001` | `[1B Length] [9+N Universal Frame]` *(SO_SNDTIMEO=50 ms)* |
-| `0x04` | **Yer Kontrolü (`UART_LORA`)** | LoRa / UART Seri Port | 115200 Baud, Kanal 23, 2.4 kbps | `[0xAA 0x55] [Flag] [Len] [9+N Universal Frame] [CRC16_LE]` |
+| `0x02` | **ROS 2 Köprüsü (`ETH_ROS_BRIDGE`)** | Ethernet Connected-UDP (`CONFIG_NET_TCP=n`) | `192.168.1.10:5001 <-> 192.168.1.20:5001` | `[1B Length] [9+N Universal Frame]` *(SO_SNDTIMEO=50 ms)* |
+| `0x03` | **Yer Kontrolü (`UART_LORA`)** | LoRa / UART Seri Port | 115200 Baud, Kanal 23, 2.4 kbps | `[0xAA 0x55] [Flag] [Len] [9+N Universal Frame] [CRC16_LE]` |
+| `0x04` | **Teşhis & Aynalama (`USB_CDC`)** | User USB CDC ACM (PA11/PA12) | 115200 / USB Full-Speed (Mirror Tap) | `[0xAA 0x55] [Flag] [Len] [9+N Universal Frame] [CRC16_LE]` |
 
 ---
 

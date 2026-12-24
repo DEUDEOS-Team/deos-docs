@@ -67,6 +67,7 @@ v1.2 & 15 Ekim 2026 & Emir Arkalı & Abonelik ve Ağ Yönetimi (Subscription Eng
 v1.3 & 22 Ekim 2026 & Emir Arkalı & Çekirdek ve taşıyıcı katmanları (Router, Protokol, CAN-FD, LoRa, Ethernet, Dispatcher) hata kodları (\hex{0020}--\hex{00A2}) eklendi. \\
 v1.4 & 26 Kasım 2026 & Emir Arkalı & Protokol v1.2 (\hex{12}) geçişi. Node-specific fault namespace kaldırılıp tek global 16-bit alan bloklu \code{deos\_fault\_id\_t} registry'sine geçildi; tüm tel seviyesi fault sabitleri ve \code{deos\_fault\_name()} SSOT olarak \code{deos-protocol}'e taşındı. \\
 v1.5 & 20 Aralık 2026 & Emir Arkalı & \code{DEOS\_CMD\_DIAG\_GET\_NET\_STATS} (\hex{04}) komut referansı (detaylar \code{DOC-ICD-NET-003}'e taşındı) ve \hex{0023} Split Horizon re-broadcast koruması güncellendi. \\
+v1.6 & 24 Aralık 2026 & Emir Arkalı & \code{DEOS\_CMD\_DIAG\_FAULT\_EVENT} (\hex{05}, \code{DEOS\_CLASS\_EVENT}) otomatik, kenar-tetiklemeli (\textit{edge-triggered}) \code{ERROR}/\code{CRITICAL} arıza bildirim mekanizması (tek paket 10 B payload, \code{END\_OF\_LIST} yok) ve \code{vehicle/topology.h} hedef yapılandırması eklendi. \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -94,6 +95,7 @@ Bu doküman;
     \item \texttt{GET\_FAULTS} davranışını,
     \item fault response formatını,
     \item \texttt{CLEAR\_FAULTS} davranışını,
+    \item \texttt{FAULT\_EVENT} (\hex{05}) otomatik kenar-tetiklemeli arıza olay bildirimini,
     \item global 16-bit domain bloklu fault registry'sini (\code{deos\_fault\_id\_t})
 \end{itemize}
 
@@ -124,6 +126,7 @@ Bu servis altında kullanılan komutlar (\code{deos\_diagnostic\_command\_t}):
 0x02 & DEOS\_CMD\_DIAG\_GET\_FAULTS    & Node üzerindeki fault kayıtlarını isteme \\
 0x03 & DEOS\_CMD\_DIAG\_CLEAR\_FAULTS  & Node üzerindeki fault kayıtlarını temizleme \\
 0x04 & DEOS\_CMD\_DIAG\_GET\_NET\_STATS & Hat bazlı ağ istatistikleri (bkz. \code{DOC-ICD-NET-003}) \\
+0x05 & DEOS\_CMD\_DIAG\_FAULT\_EVENT   & İstenmeksizin gönderilen tekil \code{ERROR}/\code{CRITICAL} arıza olayı (\code{EVENT}) \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -821,6 +824,25 @@ temizler.
 Devam eden fiziksel veya yazılımsal bir hata mevcutsa ilgili
 fault daha sonra yeniden oluşturulabilir.
 
+\section{Otomatik Arıza Olay Bildirimi (\code{FAULT\_EVENT} -- \hex{05})}
+
+\code{GET\_FAULTS} (\hex{02}) istek-yanıt tabanlı tam tablo dökümü sağlarken, \code{DEOS\_CMD\_DIAG\_FAULT\_EVENT} (\hex{05}) herhangi bir düğümde \code{ERROR} veya \code{CRITICAL} seviyesinde bir arıza \textbf{ilk kez aktifleştiğinde} (yeni kayıt, \code{INACTIVE $\rightarrow$ ACTIVE} geçişi veya severity yükselmesi) yapılandırılmış gözlemci hedeflere (\code{deos\_fault\_add\_event\_target()}, araç SSOT: \code{apps/common/include/vehicle/topology.h}, varsayılan \code{DEOS\_NODE\_GROUND\_CONTROL}) tek paketlik asenkron unicast bildirim gönderir.
+
+\begin{lstlisting}
+Message Class = DEOS_CLASS_EVENT (0x03)
+Service       = DEOS_SERVICE_DIAGNOSTIC (0x06)
+Command       = DEOS_CMD_DIAG_FAULT_EVENT (0x05)
+Priority      = DEOS_PRIO_EMERGENCY (0x00) [CRITICAL] | DEOS_PRIO_STATUS (0x03) [ERROR]
+Destination   = Kayitli unicast event hedefleri (or. DEOS_NODE_GROUND_CONTROL = 0x02)
+Payload       = 10 Byte (GET_FAULTS ile birebir ayni deos_fault_record_t duzeni)
+\end{lstlisting}
+
+\begin{itemize}
+    \item \textbf{\code{END\_OF\_LIST} Gönderilmez:} Tekil olay paketidir; devam eden \code{GET\_FAULTS} (\code{DEOS\_CLASS\_RESPONSE}) tablo transferleriyle çakışmaz ve LoRa hava süresini ikiye katlamaz.
+    \item \textbf{Kenar Tetikleme (Edge-Triggered):} Zaten \code{ACTIVE} veya \code{LATCHED} olan aynı \code{fault\_id} tekrar çağrıldığında yalnızca \code{occurrence\_count} artar; severity yükselmedikçe ağa tekrar basılmaz.
+    \item \textbf{Boot ve Öz-Hata Koruması:} Çekirdek \code{deos\_start()} öncesinde ağa gönderim yapmaz; taşıma katmanının kendi TX/bus-off hatalarında (\code{CAN\_TX\_*}, \code{LORA\_TX\_*}, \code{ETH\_TX\_*}) ve re-entrant gönderimlerde sonsuz döngüye karşı bastırılır.
+\end{itemize}
+
 \section{Özet Davranış}
 
 Fault mekanizmasının temel kuralları aşağıdaki gibidir:
@@ -839,6 +861,8 @@ Fault mekanizmasının temel kuralları aşağıdaki gibidir:
     \item Fault listesinin bittiği \code{Fault ID = 0x0000} (\code{DEOS\_FAULT\_ID\_END\_OF\_LIST}) ile bildirilir.
 
     \item CLEAR\_FAULTS node'un saklanan fault kayıtlarını temizler; devam eden bir hata condition'ı sonrasında tekrar fault oluşturabilir.
+
+    \item FAULT\_EVENT (\hex{05}, \code{DEOS\_CLASS\_EVENT}) yeni aktifleşen veya yükselen \code{ERROR}/\code{CRITICAL} arızaları \code{END\_OF\_LIST} olmadan tek 10 baytlık unicast paketle kayıtlı gözlemci hedeflere (\code{DEOS\_VEHICLE\_FAULT\_EVENT\_TARGETS}) iter.
 \end{enumerate}
 
 \end{document}

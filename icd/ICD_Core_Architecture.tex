@@ -509,9 +509,9 @@ Standart Evrensel Çerçeve ($9+N$ Byte), kullanılacak fiziksel taşıma hattı
 typedef enum {
     DEOS_TRANSPORT_LOCAL          = 0,
     DEOS_TRANSPORT_CAN_FD         = 1,
-    DEOS_TRANSPORT_USB_CDC        = 2, /* User USB CDC ACM diag + traffic mirror */
-    DEOS_TRANSPORT_ETH_ROS_BRIDGE = 3, /* Ethernet Connected-UDP (Port 5001) */
-    DEOS_TRANSPORT_UART_LORA      = 4, /* LoRa UART (115200 baud / 2.4 kbps) */
+    DEOS_TRANSPORT_ETH_ROS_BRIDGE = 2, /* Ethernet Connected-UDP (Port 5001) */
+    DEOS_TRANSPORT_UART_LORA      = 3, /* LoRa UART (115200 baud / 2.4 kbps) */
+    DEOS_TRANSPORT_USB_CDC        = 4, /* User USB CDC ACM diag + traffic mirror */
     DEOS_TRANSPORT_COUNT          = 5,
     DEOS_TRANSPORT_BROADCAST_ALL  = 0xFE,
     DEOS_TRANSPORT_UNKNOWN        = 0xFF
