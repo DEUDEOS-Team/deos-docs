@@ -44,9 +44,9 @@
 \newcommand{\code}[1]{\texttt{#1}}
 
 \title{\textbf{DEOS Traction Node \& Service ICD}\\
-\large Sürüm 1.2 -- Çekiş Düğümü (\hex{10}) ve Servisi (\hex{01})}
+\large Sürüm 1.3 -- Çekiş Düğümü (\hex{10}) ve Servisi (\hex{01})}
 \author{\textbf{Emir Arkalı} (\href{mailto:emirarkali07@gmail.com}{emirarkali07@gmail.com})\\DEOS -- Dokuz Eylül Otonom Sistemler}
-\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 26 Kasım 2026}
+\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 24 Aralık 2026}
 
 \begin{document}
 \maketitle
@@ -56,9 +56,9 @@
 \begin{tabularx}{\textwidth}{ll lX}
 \toprule
 \textbf{Doküman Tipi:} & Interface Control Document (ICD) & \textbf{Doküman Kodu:} & \code{DOC-ICD-NODE-TRAC-008} \\
-\textbf{Doküman Sürümü:} & Sürüm 1.2 & \textbf{Protokol Sürümü:} & v1.2 (\hex{12}) -- Medya Bağımsız \\
+\textbf{Doküman Sürümü:} & Sürüm 1.3 & \textbf{Protokol Sürümü:} & v1.2 (\hex{12}) -- Medya Bağımsız \\
 \textbf{Yazar:} & Emir Arkalı (\texttt{emirarkali07@gmail.com}) & \textbf{Son Değiştiren:} & Emir Arkalı \\
-\textbf{İlk Yayın Tarihi:} & 28 Eylül 2026 & \textbf{Son Revizyon Tarihi:} & 26 Kasım 2026 \\
+\textbf{İlk Yayın Tarihi:} & 28 Eylül 2026 & \textbf{Son Revizyon Tarihi:} & 24 Aralık 2026 \\
 \textbf{Durum:} & Yürürlükte / Onaylandı & \textbf{Taşıma / Kapsam:} & Traction Düğümü (\hex{10}) \& TRACTION Servisi (\hex{01}) \\
 \bottomrule
 \end{tabularx}
@@ -74,7 +74,8 @@
 v0.3 & 28 Eylül 2026 & Emir Arkalı & İlk taslak ve monolitik ICD v0.3 tanımı. \\
 v1.0 & 28 Eylül 2026 & Emir Arkalı & Tahrik alt sistemi bağımsız doküman revizyonu. \\
 v1.1 & 13 Ekim 2026 & Emir Arkalı & Sürüm 1.1 standardizasyonu, düğüm ve servis ayrımı netleştirildi, kurumsal üstveri eklendi. \\
-v1.2 & 26 Kasım 2026 & Emir Arkalı & Protokol v1.2 (\hex{12}) geçişi; Python binding komut ID'leri (\hex{04} SET\_GEAR, \hex{05} SET\_TORQUE\_LIMIT) C ICD ile hizalandı. \\
+v1.2 & 26 Kasım 2026 & Emir Arkalı & Protokol v1.2 (\hex{12}) geçişi; Python binding komut ID'leri C ICD ile hizalandı. \\
+v1.3 & 24 Aralık 2026 & Emir Arkalı & Hız komutları \code{DEOS\_SERVICE\_MOTION} (\hex{09}) altına taşındı (\code{CMD\_VEL 0x01}, \code{SET\_LINEAR\_VEL 0x02}); \code{SET\_GEAR (0x04)} kaldırıldı; hız alanları işaretli \code{int16\_t} (\code{0.001 m/s}) olarak güncellendi. \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -87,42 +88,42 @@ DEOS mimarisinde tahrik/çekiş alt sistemi, hem donanımsal/mantıksal bir \tex
 \begin{itemize}
     \item \textbf{Mantıksal Düğüm (Node ID):} \code{DEOS\_NODE\_TRACTION} (\hex{10})
     \item \textbf{Birincil Fonksiyonel Servis (Service ID):} \code{DEOS\_SERVICE\_TRACTION} (\hex{01})
-    \item \textbf{Desteklenen Ortak Servisler:} \code{DEOS\_SERVICE\_SYSTEM} (\hex{00}), \code{DEOS\_SERVICE\_DIAGNOSTIC} (\hex{02})
+    \item \textbf{Desteklenen Ortak Servisler:} \code{DEOS\_SERVICE\_SYSTEM} (\hex{00}), \code{DEOS\_SERVICE\_CALIBRATION} (\hex{05}), \code{DEOS\_SERVICE\_DIAGNOSTIC} (\hex{06}), \code{DEOS\_SERVICE\_MOTION} (\hex{09})
 \end{itemize} 
 
 \subsection{Gerçek Zamanlı Kontrol Komutları (Real-Time RX)}
 
 Aşağıdaki komutlar Traction ECU'nun ağdan anlık olarak alması gereken komutları tanımlar.
+Eski \code{TRACTION 0x01} ve \code{TRACTION 0x04 (SET\_GEAR)} komut numaraları rezerve bırakılmıştır; geri sürüş negatif \code{linear\_x} değeri ile iletilir.
 
 \begin{center}
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.8cm} >{\raggedright\arraybackslash}p{3cm} >{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{2.2cm} X}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}p{2.3cm} X}
 \toprule
 \textbf{Değişken Adı} & \textbf{Sınıf \& Servis} & \textbf{Komut ID} & \textbf{Ölçek \& Birim} & \textbf{Fonksiyonel Görev} \\
 \midrule
-\code{target\_speed} & COMMAND (0x1) TRACTION (0x01) & 0x01 (SET\_SPEED) & 0.01 m/s & ROS 2 Bridge veya Textual referans hız komutu. \\
-\code{target\_accel} & COMMAND (0x1) TRACTION (0x01) & 0x01 (Genişletilmiş) & 0.01 m/s² & İleri besleme girdisi; dişli boşluğu (backlash) darbe önleyici. \\
-\code{target\_gear} & COMMAND (0x1) TRACTION (0x01) & 0x04 (SET\_GEAR) & Enum (0:N, 1:D, 2:R, 3:P) & Vites seçimi. Hız sıfırlanmadan ters yöne geçiş kilitlenir. \\
-\code{dynamic\_torque\_limit} & COMMAND (0x1) TRACTION (0x01) & 0x05 (SET\_TORQUE) & 0.01 \% & Sürüş moduna göre anlık motor tork tavanı sınırlandırması. \\
-\code{emergency\_stop\_cmd} & SAFETY (0x0) SYSTEM (0x00) & 0x05 (E-STOP) & 0:Normal 1:E-STOP & Donanımsal PWM'i \%0'a çeker, motor akımını keser. \\
-\code{brake\_system\_active} & STATUS (0x2) BRAKE (0x03) & 0x02 (GET\_STATUS) & 0:Boşta 1:Aktif & Fren basılıyken gaz referansını derhal sıfırlar. (Fren-Gaz Kilidi) \\
+\code{linear\_x}, \code{angular\_z} & COMMAND (0x1) MOTION (0x09) & 0x01 (CMD\_VEL) & \code{int16}: 0.001 m/s, 0.001 rad/s & \code{deos\_ros\_bridge} ham \code{/cmd\_vel} yayını (\code{CAN\_BROADCAST 0xFE}); negatif hız geri yönü belirtir. \\
+\code{linear\_x}, \code{target\_accel} & COMMAND (0x1) MOTION (0x09) & 0x02 (SET\_LINEAR\_VEL) & \code{int16}: 0.001 m/s, 0.01 m/s$^2$ & Tek-eksen referans hız ve ileri besleme ivmesi (test / doğrudan hız kontrolü). \\
+\code{dynamic\_torque\_limit} & COMMAND (0x1) TRACTION (0x01) & 0x05 (SET\_TORQUE) & \code{uint16}: 0.01 \% & Sürüş moduna göre anlık motor tork tavanı sınırlandırması. \\
+\code{SET\_STATE (SAFE/FAULT)} & COMMAND (0x1) SYSTEM (0x00) & 0x02 (SET\_STATE) & \code{uint8}: 0x05 / 0x06 & Donanımsal PWM'i \%0'a çeker, motor akımını keser. \\
+\code{brake\_system\_active} & STATUS (0x2) BRAKE (0x03) & 0x02 (GET\_STATUS) & 0:Boşta 1:Aktif & Fren basılıyken gaz referansını derhal sıfırlar (Fren-Gaz Kilidi). \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
 \subsection{Traction Durum Telemetrisi (STATUS)}
 
-\code{DEOS\_CMD\_TRACTION\_GET\_STATUS (0x02)} komutuna karşılık veya periyodik olarak yayınlanan \code{STATUS (0x02)} mesajının veri yapısı aşağıdaki gibidir:
+\code{DEOS\_CMD\_TRACTION\_GET\_STATUS (0x02)} komutuna karşılık veya periyodik olarak yayınlanan \code{STATUS (0x02)} mesajının veri yapısı aşağıdaki gibidir (10 byte Little-Endian):
 
 \begin{center}
 \begin{tabular}{c c c l}
 \toprule
 \textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{Alan} \\
 \midrule
-0 & 2 byte & uint16\_t & Current Speed (0.01 m/s) \\
+0 & 2 byte & int16\_t  & Current Speed (0.001 m/s, işaretli: $<$0 geri) \\
 2 & 2 byte & uint16\_t & Motor Current (0.1 A) \\
 4 & 2 byte & int16\_t  & Inverter Temperature (0.1 $^\circ$C) \\
 6 & 2 byte & int16\_t  & Motor Temperature (0.1 $^\circ$C) \\
-8 & 1 byte & uint8\_t  & Current Gear (0:N, 1:D, 2:R, 3:P) \\
+8 & 1 byte & uint8\_t  & Reserved (\hex{00}, eski vites alanı) \\
 9 & 1 byte & uint8\_t  & Wheel Slip State (0: Normal, 1: Slipping) \\
 \bottomrule
 \end{tabular}

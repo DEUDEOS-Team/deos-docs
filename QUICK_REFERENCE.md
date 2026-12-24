@@ -16,10 +16,10 @@ Bu doküman; **Firmware (STM32)**, **Otonom Sürüş (ROS 2)**, **Yer Kontrol İ
 | `0x01` | `DEOS_NODE_TEXTUAL` | Rezerve | *(Kullanılmıyor — ICD'de rezerve)* | - |
 | `0x02` | `DEOS_NODE_GROUND_CONTROL` | Sanal / Uzak | Yer İstasyonu PC (LoRa UART) | SYSTEM (`0x00`), Telemetri |
 | `0x03` | `DEOS_NODE_MAIN_STM32` | Fiziksel Cihaz | STM32H563ZI (Araç Ana Beyni) | SYSTEM (`0x00`), CALIBRATION (`0x05`), DIAGNOSTIC (`0x06`), LIGHTING (`0x08`), Router |
-| `0x04` | `DEOS_NODE_ROS_BRIDGE` | Sanal / Köprü | RPi / Jetson / PC (Ethernet UDP) | SYSTEM (`0x00`), Otonom Sürüş Telemetri & Komut |
-| `0x10` | `DEOS_NODE_TRACTION` | Fiziksel ECU | STM32 Traction ECU (CAN-FD) | TRACTION (`0x01`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
-| `0x11` | `DEOS_NODE_STEERING` | Fiziksel ECU | STM32 Steering ECU (CAN-FD) | STEERING (`0x02`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
-| `0x12` | `DEOS_NODE_BRAKE` | Fiziksel ECU | STM32 Brake ECU (CAN-FD) | BRAKE (`0x03`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
+| `0x04` | `DEOS_NODE_ROS_BRIDGE` | Sanal / Köprü | RPi / Jetson / PC (Ethernet UDP) | SYSTEM (`0x00`), MOTION (`0x09`) gönderici & telemetri |
+| `0x10` | `DEOS_NODE_TRACTION` | Fiziksel ECU | STM32 Traction ECU (CAN-FD) | TRACTION (`0x01`), MOTION (`0x09`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
+| `0x11` | `DEOS_NODE_STEERING` | Fiziksel ECU | STM32 Steering ECU (CAN-FD) | STEERING (`0x02`), MOTION (`0x09`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
+| `0x12` | `DEOS_NODE_BRAKE` | Fiziksel ECU | STM32 Brake ECU (CAN-FD) | BRAKE (`0x03`), MOTION (`0x09`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
 | `0x13` | `DEOS_NODE_IMU` | Sanal / Hosted | STM32 Main Node Üzerinde Lokal (GY-85 I2C) | SENSORS (`0x07`), CALIBRATION (`0x05`), SYSTEM (`0x00`) |
 | `0x20` | `DEOS_NODE_BMS_MAIN` | Sanal / Hosted | BMS Gateway Üzerinde Lokal (20S / 72 V) | BMS (`0x04`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
 | `0x21` | `DEOS_NODE_BMS_AUX` | Sanal / Hosted | BMS Gateway Üzerinde Lokal (7S / 25.2 V) | BMS (`0x04`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
@@ -35,14 +35,15 @@ Bu doküman; **Firmware (STM32)**, **Otonom Sürüş (ROS 2)**, **Yer Kontrol İ
 | Service ID | Sembol | Fonksiyonel Alan |
 |:---:|---|---|
 | `0x00` | `DEOS_SERVICE_SYSTEM` | GET/SET_STATE, GET/SET_MODE, RESET_NODE, GET_NODE_INFO (Zorunlu), HEARTBEAT, PING/PONG, SUBSCRIBE/UNSUBSCRIBE |
-| `0x01` | `DEOS_SERVICE_TRACTION` | Hız hedefi, vites, tork tavanı, motor devri, invertör durumu |
-| `0x02` | `DEOS_SERVICE_STEERING` | Direksiyon açısı hedef/mevcut, kalibrasyon, motor akımı |
-| `0x03` | `DEOS_SERVICE_BRAKE` | Fren basıncı, park freni, prefill, aktüatör pozisyonu |
+| `0x01` | `DEOS_SERVICE_TRACTION` | Çekiş durumu (`GET_STATUS 0x02`), tork tavanı (`SET_TORQUE_LIMIT 0x05`) *(0x01 & 0x04 rezerve)* |
+| `0x02` | `DEOS_SERVICE_STEERING` | Direksiyon durumu (`GET_STATUS 0x02`), mod (`SET_MODE 0x04`) *(0x01 rezerve)* |
+| `0x03` | `DEOS_SERVICE_BRAKE` | Fren durumu (`GET_STATUS 0x02`), mod, park freni, prefill *(0x01 rezerve)* |
 | `0x04` | `DEOS_SERVICE_BMS` | Paket durumu, hücre voltajları, sıcaklıklar, balans durumu |
 | `0x05` | `DEOS_SERVICE_CALIBRATION` | Kalibrasyon rutinleri (`START`/`ABORT`/`GET_STATUS`/`SAVE`/`CLEAR`) |
 | `0x06` | `DEOS_SERVICE_DIAGNOSTIC` | `GET_HEALTH (0x01)`, `GET_FAULTS (0x02)`, `CLEAR_FAULTS (0x03)`, `GET_NET_STATS (0x04)`, `FAULT_EVENT (0x05)` |
 | `0x07` | `DEOS_SERVICE_SENSORS` | IMU 9-eksen ivme/jiro/manyetometre (`IMU_DATA = 0x01`) |
 | `0x08` | `DEOS_SERVICE_LIGHTING` | Farlar, sinyaller, fren lambası (Hedef: `DEOS_NODE_MAIN_STM32`) |
+| `0x09` | `DEOS_SERVICE_MOTION` | `CMD_VEL (0x01)`, `SET_LINEAR_VEL (0x02)`, `SET_ANGULAR_VEL (0x03)`, `SET_STEERING_ANGLE (0x04)`, `SET_BRAKE (0x05)` |
 
 ---
 
@@ -98,7 +99,8 @@ Takımlar arasında birim karmaşasını (örn: radyan mı derece mi, m/s mi km/
 
 | Sinyal Adı | Veri Tipi | Birim | Çarpan / Ölçek | Örnek Ham Değer | Gerçek Fiziksel Değer |
 |---|---|:---:|:---:|:---:|:---:|
-| **Hedef / Mevcut Hız** | `uint16_t` | m/s | `0.01` ($10^{-2}$) | `500` | $5.00\text{ m/s}$ ($18\text{ km/h}$) |
+| **Doğrusal Hız (`linear_x` / Traction)** | `int16_t` | m/s | `0.001` ($10^{-3}$) | `+5000` / `-1500` | $+5.000\text{ m/s}$ / $-1.500\text{ m/s}$ (geri) |
+| **Açısal Hız (`angular_z` / Yaw)** | `int16_t` | rad/s | `0.001` ($10^{-3}$) | `+600` / `-450` | $+0.600\text{ rad/s}$ (sol) / $-0.450\text{ rad/s}$ |
 | **Hedef / Mevcut İvme** | `int16_t` | m/s² | `0.01` ($10^{-2}$) | `150` | $1.50\text{ m/s}^2$ |
 | **Direksiyon Açısı** | `int16_t` | Derece (°) | `0.01` ($10^{-2}$) | `+1500` / `-1500` | $+15.00^\circ$ / $-15.00^\circ$ |
 | **Tork / Gaz Talebi** | `uint16_t` | % | `0.01` ($10^{-2}$) | `10000` | $100.00\%$ |
@@ -118,7 +120,7 @@ Takımlar arasında birim karmaşasını (örn: radyan mı derece mi, m/s mi km/
    * STM32 Router, bir arayüzden (örn. LoRa) aldığı paketi **asla aynı arayüze geri basmaz**; ayrıca harici `GLOBAL_BROADCAST` içinde yerel handler'ların aynı `(service, command)` için ürettiği senkron re-broadcast yankılarını otomatik engeller (`DEOS_FAULT_ROUTER_LOOPBACK_DETECTED`).
    * *Test Tuzağı:* Yer İstasyonundan (`0x02`) ağ testi yaparken hedef adrese `0x02` yazmayın; test için `DEOS_NODE_MAIN_STM32` (`0x03`) hedefine PING atın.
 2. **Broadcast Kullanımı:**
-   * **`0xFE` (`DEOS_NODE_CAN_BROADCAST`):** Açılış `STANDBY` heartbeat duyurusu ve uzak E-STOP CAN güvencesi için kullanılır (LoRa'ya çıkmaz).
+   * **`0xFE` (`DEOS_NODE_CAN_BROADCAST`):** Ham `/cmd_vel` hareket yayını (`DEOS_SERVICE_MOTION / CMD_VEL`), açılış `STANDBY` heartbeat duyurusu ve uzak E-STOP CAN güvencesi için kullanılır (LoRa'ya çıkmaz).
    * **`0xFF` (`DEOS_NODE_GLOBAL_BROADCAST`):** Acil `SAFE`/`FAULT` ve sistem geneli `SET_STATE` senkronizasyonu içindir.
 3. **Zorunlu `GET_NODE_INFO` & `GET_NET_STATS`:**
    * Her birincil, hosted ve harici düğüm unicast `GET_NODE_INFO (0x06)` yanıtlamak zorundadır.

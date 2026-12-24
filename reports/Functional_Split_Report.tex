@@ -27,9 +27,9 @@
 \newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
 
 \title{\textbf{DEOS Sistem Mimarisi: Fonksiyonel Dağılım ve Sorumluluk Raporu}\\
-\large Sürüm 0.1 (Taslak) -- Otonom, Merkezi Beyin ve Alt ECU Sorumluluk Matrisi}
+\large Sürüm 0.2 -- Otonom, Merkezi Beyin ve Alt ECU Sorumluluk Matrisi}
 \author{\textbf{Emir Arkalı} (\href{mailto:emirarkali07@gmail.com}{emirarkali07@gmail.com})\\DEOS -- Dokuz Eylül Otonom Sistemler}
-\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 13 Ekim 2026}
+\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 24 Aralık 2026}
 
 \begin{document}
 
@@ -40,10 +40,10 @@
 \begin{tabularx}{\textwidth}{p{3.2cm}p{4.5cm} p{3.2cm}X}
 \toprule
 \textbf{Doküman Tipi:} & Mimari Tasarım Raporu & \textbf{Doküman Kodu:} & \texttt{DOC-REP-SPLIT-001} \\
-\textbf{Doküman Sürümü:} & Sürüm 0.1 (Taslak / Draft) & \textbf{Sistem Sürümü:} & DEOS v1.1 Mimarisi \\
+\textbf{Doküman Sürümü:} & Sürüm 0.2 & \textbf{Sistem Sürümü:} & DEOS v1.2 Mimarisi \\
 \textbf{Yazar:} & Emir Arkalı & \textbf{İnceleyen:} & DEOS Mühendislik Ekibi \\
-\textbf{İlk Yayın Tarihi:} & 28 Eylül 2026 & \textbf{Son Revizyon Tarihi:} & 13 Ekim 2026 \\
-\textbf{Durum:} & İnceleniyor / Erken Taslak & \textbf{Kapsam:} & ROS 2, Bridge, Main, Alt ECU'lar \\
+\textbf{İlk Yayın Tarihi:} & 28 Eylül 2026 & \textbf{Son Revizyon Tarihi:} & 24 Aralık 2026 \\
+\textbf{Durum:} & Güncel / Yürürlükte & \textbf{Kapsam:} & ROS 2, Bridge, Main, Alt ECU'lar \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -72,7 +72,7 @@ Sistem hiyerarşik olarak 4 ana operasyonel katmana ayrılmıştır:
     Çevre algılama (LiDAR, Kamera), yapay zeka nesne tespiti, SLAM haritalama, rota ve yörünge planlaması. Saf SI birimleriyle ($m/s$, $rad$, $rad/s$) çalışır.
     
     \item \textbf{Katman 2: Ağ Köprüsü (\texttt{deos\_ros\_bridge} / UDP Port 5001)}:
-    ROS 2 SI birimleri ile gömülü ağın fixed-point ($0.01\ m/s$, $0.01^\circ$) değerleri arasındaki köprüdür. Ackermann kinematiğini çözer ve 200 ms komut zaman aşımını takip eder.
+    ROS 2 SI birimleri ile gömülü ağın 3 ondalık sabit nokta (\texttt{0.001 m/s}, \texttt{0.001 rad/s}) değerleri arasındaki saf passthrough köprüdür. Kinematik dönüşüm yapmadan \texttt{DEOS\_SERVICE\_MOTION (0x09) / CMD\_VEL (0x01)} paketini \texttt{CAN\_BROADCAST (0xFE)} üzerinden yayınlar ve 200 ms komut zaman aşımını takip eder.
     
     \item \textbf{Katman 3: Merkezi Araç Beyni (\texttt{Main STM32 / VCU})}:
     Aracın durum makinesini (State Machine) yönetir. Donanımsal E-STOP butonu, ağ yönlendiricisi (Router), ağ canlılık bekçisi (Watchdog) ve aydınlatma donanım sürücüsünü (\texttt{LedController}) barındırır.
@@ -98,9 +98,9 @@ Aşağıdaki tablo, sistemdeki temel işlevlerin hangi katmanlar tarafından yü
 \hline
 \textbf{Yörünge Planlama} & \textbf{Tam Sorumlu} (\texttt{cmd\_vel}) & İlgisiz & İlgisiz & İlgisiz \\
 \hline
-\textbf{Ackermann Kinematiği} & İlgisiz & \textbf{Çevirici} ($v, \omega \rightarrow v, \delta$) & Limit Denetimi & İlgisiz \\
+\textbf{Kinematik Dönüşüm} & İlgisiz ($v, \omega$ üretir) & İlgisiz (Saf passthrough) & Yönlendirici & \textbf{İlgili ECU'lar} (Traction / Steering / Brake) \\
 \hline
-\textbf{Birim Ölçekleme} & İlgisiz (Saf SI) & \textbf{Tam Sorumlu} & Fixed-point & Fixed-point \\
+\textbf{Birim Ölçekleme} & İlgisiz (Saf SI) & \textbf{Tam Sorumlu} ($0.001$) & Fixed-point & Fixed-point \\
 \hline
 \textbf{Motor Akım/Hız PID} & İlgisiz & İlgisiz & İlgisiz & \textbf{Traction ECU} \\
 \hline
@@ -132,9 +132,8 @@ Aşağıdaki tablo, sistemdeki temel işlevlerin hangi katmanlar tarafından yü
 \subsection{Kinematik Dönüşüm ve Motor Kontrol Sınırı}
 \begin{itemize}
     \item ROS 2 aracı kinematik bir model olarak görür ve hedef hız ($v = \text{linear.x}$) ile hedef yaw açısal hızı ($\omega = \text{angular.z}$) üretir.
-    \item \texttt{deos\_ros\_bridge}, aracın dingil mesafesini ($L$) kullanarak Ackermann tekerlek açısını hesaplar:
-    $$\delta = \arctan\left(\frac{L \cdot \omega}{v}\right)$$
-    \item Elde edilen hedef hız Traction ECU'ya, hedef açı Steering ECU'ya aktarılır.
+    \item \texttt{deos\_ros\_bridge} hiçbir matematiksel veya kinematik dönüşüm yapmadan bu iki değeri 3 ondalık sabit nokta hassasiyetiyle (\texttt{int16\_t}: $0.001\text{ m/s}$ ve $0.001\text{ rad/s}$) tek bir 4 baytlık \texttt{DEOS\_SERVICE\_MOTION (0x09) / CMD\_VEL (0x01)} çerçevesine paketler ve \texttt{DEOS\_NODE\_CAN\_BROADCAST (0xFE)} hedefine yollar.
+    \item Traction, Steering ve Brake ECU'ları aynı anda hem $v$ hem $\omega$ bilgisine ulaşır; Ackermann/direksiyon açısı, tork dağılımı veya fren harmanlama hesaplarını kendi mekanik parametreleriyle yerel olarak yürütür.
     \item Her aktüatör ECU'su kendi içindeki yüksek frekanslı (1 kHz) akım ve tork geri besleme döngüsünü bağımsız işletir.
 \end{itemize}
 

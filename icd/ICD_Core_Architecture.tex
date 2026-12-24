@@ -46,9 +46,9 @@
 \newcommand{\code}[1]{\texttt{#1}}
 
 \title{\textbf{DEOS Core Protocol Architecture}\\
-\large Sürüm 1.3 -- Medya Bağımsız Çekirdek Protokol}
+\large Sürüm 1.4 -- Medya Bağımsız Çekirdek Protokol}
 \author{\textbf{Emir Arkalı} (\href{mailto:emirarkali07@gmail.com}{emirarkali07@gmail.com})\\DEOS -- Dokuz Eylül Otonom Sistemler}
-\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 20 Aralık 2026}
+\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 24 Aralık 2026}
 
 \begin{document}
 \maketitle
@@ -58,9 +58,9 @@
 \begin{tabularx}{\textwidth}{ll lX}
 \toprule
 \textbf{Doküman Tipi:} & Core Protocol Specification \& Architecture & \textbf{Doküman Kodu:} & \code{DOC-ICD-CORE-001} \\
-\textbf{Doküman Sürümü:} & Sürüm 1.3 & \textbf{Protokol Sürümü:} & v1.2 (\hex{12}) -- Medya Bağımsız \\
+\textbf{Doküman Sürümü:} & Sürüm 1.4 & \textbf{Protokol Sürümü:} & v1.2 (\hex{12}) -- Medya Bağımsız \\
 \textbf{Yazar:} & Emir Arkalı (\texttt{emirarkali07@gmail.com}) & \textbf{Son Değiştiren:} & Emir Arkalı \\
-\textbf{İlk Yayın Tarihi:} & 28 Eylül 2026 & \textbf{Son Revizyon Tarihi:} & 20 Aralık 2026 \\
+\textbf{İlk Yayın Tarihi:} & 28 Eylül 2026 & \textbf{Son Revizyon Tarihi:} & 24 Aralık 2026 \\
 \textbf{Durum:} & Yürürlükte / Onaylandı & \textbf{Taşıma / Kapsam:} & Medya Bağımsız Çekirdek Mimari \\
 \bottomrule
 \end{tabularx}
@@ -77,7 +77,8 @@ v0.3 & 28 Eylül 2026 & Emir Arkalı & İlk taslak ve monolitik ICD v0.3 tanım�
 v1.0 & 04 Ekim 2026 & Emir Arkalı & Modüler ICD ayrımı ve çekirdek mimari taslağı. \\
 v1.1 & 13 Ekim 2026 & Emir Arkalı & Medya bağımsız mimari (Universal Frame) kesinleştirildi, CAN-FD detayları ilgili adaptöre devredildi, State/Mode Registry eklendi. \\
 v1.2 & 26 Kasım 2026 & Emir Arkalı & Protokol v1.2 (\hex{12}) geçişi. Sıkı çerçeve uzunluk/sürüm doğrulaması, deterministik unicast/wildcard dağıtımı, \code{deos-protocol} SSOT mimarisi ve \code{DEOS\_NODE\_BROADCAST} alias temizliği. \\
-v1.3 & 20 Aralık 2026 & Emir Arkalı & \code{DEOS\_TRANSPORT\_USB\_CDC} (\hex{02}) teşhis/aynalama hattı eklendi (\code{ETH\_TEXTUAL} kaldırıldı, \code{DEOS\_NODE\_TEXTUAL} \hex{01} rezerve bırakıldı); Router Split Horizon re-broadcast koruması, \code{SAFE}/\code{FAULT} ayrımı ve 9-eksen GY-85 IMU güncellendi. \\
+v1.3 & 20 Aralık 2026 & Emir Arkalı & \code{DEOS\_TRANSPORT\_USB\_CDC} (\hex{04}) teşhis/aynalama hattı eklendi (\code{ETH\_TEXTUAL} kaldırıldı, \code{DEOS\_NODE\_TEXTUAL} \hex{01} rezerve bırakıldı); Router Split Horizon re-broadcast koruması, \code{SAFE}/\code{FAULT} ayrımı ve 9-eksen GY-85 IMU güncellendi. \\
+v1.4 & 24 Aralık 2026 & Emir Arkalı & Birleşik hareket servisi \code{DEOS\_SERVICE\_MOTION} (\hex{09}) eklendi (\code{CMD\_VEL}, \code{SET\_LINEAR\_VEL}, \code{SET\_ANGULAR\_VEL}, \code{SET\_STEERING\_ANGLE}, \code{SET\_BRAKE}); \code{SET\_GEAR} kaldırıldı; \code{deos\_ros\_bridge} ham \code{/cmd\_vel} passthrough (0.001 m/s, 0.001 rad/s) ve işaretli çekiş hızı tanımlandı. \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -286,8 +287,7 @@ typedef enum
     DEOS_NODE_DIAG_TOOL      = 0xF0,
 
     DEOS_NODE_CAN_BROADCAST      = 0xFE,
-    DEOS_NODE_GLOBAL_BROADCAST   = 0xFF,
-    DEOS_NODE_BROADCAST          = 0xFF /* Alias */
+    DEOS_NODE_GLOBAL_BROADCAST   = 0xFF
 } deos_node_id_t;
 \end{lstlisting}
 
@@ -341,8 +341,8 @@ Message Class ile Service farklı sorulara cevap verir:
 Alan & Cevapladığı soru & Örnek \\
 \midrule
 Message Class & Mesaj node içerisinde hangi tür işlem akışına aittir? & COMMAND, CONFIG, NETWORK, RESPONSE \\
-Service & Mesaj hangi fonksiyonel alana aittir? & STEERING, BRAKE, BMS, SYSTEM \\
-Command & Bu fonksiyonel alan içerisinde tam olarak hangi işlem yapılacaktır? & SET\_TARGET\_ANGLE, SET\_PARAMETER, PING \\
+Service & Mesaj hangi fonksiyonel alana aittir? & MOTION, STEERING, BRAKE, BMS, SYSTEM \\
+Command & Bu fonksiyonel alan içerisinde tam olarak hangi işlem yapılacaktır? & CMD\_VEL, SET\_STEERING\_ANGLE, SET\_PARAMETER, PING \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -350,44 +350,47 @@ Command & Bu fonksiyonel alan içerisinde tam olarak hangi işlem yapılacaktır
 Aynı Service farklı Message Class'lar altında kullanılabilir. Örneğin STEERING servisi için:
 
 \begin{verbatim}
-COMMAND / STEERING / SET_TARGET_ANGLE
+COMMAND / MOTION   / SET_STEERING_ANGLE
 CONFIG  / STEERING / SET_PARAMETER
 REQUEST / STEERING / GET_STATUS
 \end{verbatim}
 
-Burada Service her üç mesajda da direksiyon fonksiyonel alanını belirtirken Message Class,
-mesajların node içerisinde farklı işlem yollarına ayrılmasını sağlar.
+Burada hareket set-point komutları birleşik \code{DEOS\_SERVICE\_MOTION} (\hex{09}) alanında toplanırken,
+alt sistem bazlı durum/konfigürasyon akışları kendi servis alanlarında (\code{TRACTION}, \code{STEERING}, \code{BRAKE}) yürütülür.
 
 Tersi de mümkündür: aynı Message Class farklı Service'lerde kullanılabilir:
 
 \begin{verbatim}
-COMMAND / TRACTION / SET_TARGET_SPEED
-COMMAND / STEERING / SET_TARGET_ANGLE
-COMMAND / BRAKE    / SET_TARGET
+COMMAND / MOTION   / CMD_VEL
+COMMAND / TRACTION / SET_TORQUE_LIMIT
+COMMAND / LIGHTING / TURN_ON
 \end{verbatim}
 
 Bu örneklerde Message Class tüm mesajların normal kontrol komutu olduğunu, Service ise hangi
-alt sisteme ait olduklarını belirtir.
+alt sisteme veya birleşik hareket domaine ait olduklarını belirtir.
 
 \section{Service Registry}
 
-Service alanı mesajın hangi fonksiyonel domaine ait olduğunu gösterir.
+Service alanı mesajın hangi fonksiyonel domaine ait olduğunu gösterir. 29-bit CAN-FD
+Extended ID içerisinde Service alanı 6 bit (\hex{00}--\hex{3F}, 64 servis) genişliğindedir;
+\code{GET\_NODE\_INFO} \code{supported\_services} bitmask alanı 32 bit (\hex{00}--\hex{1F}) destekler.
 
 \begin{center}
 \begin{tabularx}{\textwidth}{c l X}
 \toprule
 Service ID & Symbol & Amaç \\
 \midrule
-\hex{00} & \code{DEOS\_SERVICE\_SYSTEM} & Genel node state/mode/reset bilgileri \\
-\hex{01} & \code{DEOS\_SERVICE\_TRACTION} & Tahrik sistemi \\
-\hex{02} & \code{DEOS\_SERVICE\_STEERING} & Direksiyon sistemi \\
-\hex{03} & \code{DEOS\_SERVICE\_BRAKE} & Fren sistemi \\
+\hex{00} & \code{DEOS\_SERVICE\_SYSTEM} & Genel node state/mode/reset/heartbeat/ping/subscribe \\
+\hex{01} & \code{DEOS\_SERVICE\_TRACTION} & Tahrik durumu, tork limiti ve parametreleri \\
+\hex{02} & \code{DEOS\_SERVICE\_STEERING} & Direksiyon durumu, kontrol modu ve parametreleri \\
+\hex{03} & \code{DEOS\_SERVICE\_BRAKE} & Fren durumu, modu, park freni, prefill ve parametreleri \\
 \hex{04} & \code{DEOS\_SERVICE\_BMS} & Batarya ve BMS verileri \\
 \hex{05} & \code{DEOS\_SERVICE\_CALIBRATION} & Kalibrasyon işlemleri \\
-\hex{06} & \code{DEOS\_SERVICE\_DIAGNOSTIC} & Fault / sağlık / diagnostik \\
-\hex{07} & \code{DEOS\_SERVICE\_SENSORS} & Sensör verileri \\
+\hex{06} & \code{DEOS\_SERVICE\_DIAGNOSTIC} & Fault / sağlık / ağ istatistikleri / olay bildirimi \\
+\hex{07} & \code{DEOS\_SERVICE\_SENSORS} & Sensör verileri (IMU) \\
 \hex{08} & \code{DEOS\_SERVICE\_LIGHTING} & Aydınlatma ve sinyalizasyon sistemi \\
-\hex{09}--\hex{3F} & Reserved & Yeni servisler için ayrılmış alan \\
+\hex{09} & \code{DEOS\_SERVICE\_MOTION} & Birleşik araç hareket komutları (ham \code{CMD\_VEL} ve tek-eksen hareket hedefleri) \\
+\hex{0A}--\hex{3F} & Reserved & Yeni servisler için ayrılmış alan \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -403,9 +406,37 @@ typedef enum
     DEOS_SERVICE_CALIBRATION = 0x05,
     DEOS_SERVICE_DIAGNOSTIC  = 0x06,
     DEOS_SERVICE_SENSORS     = 0x07,
-    DEOS_SERVICE_LIGHTING    = 0x08
+    DEOS_SERVICE_LIGHTING    = 0x08,
+    DEOS_SERVICE_MOTION      = 0x09
 } deos_service_id_t;
 \end{lstlisting}
+
+\subsection{Birleşik Hareket Servisi (\code{DEOS\_SERVICE\_MOTION = 0x09})}
+
+\code{DEOS\_SERVICE\_MOTION}, ROS 2 köprüsünden veya operatör araçlarından gelen ham araç hızı
+(\code{/cmd\_vel}) ile tek-eksen aktüatör hareket hedeflerini tek fonksiyonel serviste toplar.
+\code{deos\_ros\_bridge} hiçbir kinematik (Ackermann vb.) dönüşüm yapmadan 3 ondalık basamak
+sabit nokta hassasiyetiyle (\code{0.001}) \code{DEOS\_CMD\_MOTION\_CMD\_VEL} paketini
+\code{DEOS\_NODE\_CAN\_BROADCAST} (\hex{FE}) hedefine yayınlar; her ECU ihtiyaç duyduğu
+bileşeni (\code{linear\_x}, \code{angular\_z} veya ikisini birden) kendi içinde işler.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c l c X}
+\toprule
+\textbf{Cmd ID} & \textbf{Sembol} & \textbf{Boyut} & \textbf{Little-Endian Payload Yerleşimi} \\
+\midrule
+\hex{01} & \code{DEOS\_CMD\_MOTION\_CMD\_VEL} & 4 B & \code{int16\_t linear\_x} (\code{0.001 m/s}, $<$0 geri), \code{int16\_t angular\_z} (\code{0.001 rad/s}, + sol) \\
+\hex{02} & \code{DEOS\_CMD\_MOTION\_SET\_LINEAR\_VEL} & 4 B & \code{int16\_t linear\_x} (\code{0.001 m/s}), \code{int16\_t target\_accel} (\code{0.01 m/s$^2$}) \\
+\hex{03} & \code{DEOS\_CMD\_MOTION\_SET\_ANGULAR\_VEL} & 2 B & \code{int16\_t angular\_z} (\code{0.001 rad/s}, + sol) \\
+\hex{04} & \code{DEOS\_CMD\_MOTION\_SET\_STEERING\_ANGLE} & 4 B & \code{int16\_t target\_angle} (\code{0.01 deg}), \code{uint16\_t target\_angular\_velocity} (\code{0.01 deg/s}) \\
+\hex{05} & \code{DEOS\_CMD\_MOTION\_SET\_BRAKE} & 4 B & \code{uint16\_t target\_brake\_demand} (\code{0.01 \%}), \code{int16\_t target\_deceleration} (\code{0.01 m/s$^2$}) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Eski \code{TRACTION 0x01/0x04 (SET\_GEAR)}, \code{STEERING 0x01} ve \code{BRAKE 0x01} komut numaraları
+rezerve bırakılmıştır; geri sürüş negatif \code{linear\_x} değeri ile temsil edilir.
 
 
 \section{Node--Service İlişkisi}
@@ -418,20 +449,20 @@ Aşağıdaki tablo temel service handler sahipliğini gösterir. Her adreslenebi
 ayrıca bu ICD'de tanımlanan ortak SYSTEM/NETWORK PING--PONG davranışını desteklemek zorundadır.
 
 \begin{center}
-\begin{tabularx}{\textwidth}{l *{8}{>{\centering\arraybackslash}X}}
+\small
+\begin{tabularx}{\textwidth}{l *{9}{>{\centering\arraybackslash}X}}
 \toprule
-Node & SYS & TRAC & STEER & BRAKE & BMS & CAL & DIAG & LIGHT \\
+Node & SYS & TRAC & STEER & BRAKE & BMS & CAL & DIAG & LIGHT & MOT \\
 \midrule
-TEXTUAL & X & -- & -- & -- & -- & -- & X & -- \\
-GROUND\_CONTROL & X & -- & -- & -- & -- & -- & X & -- \\
-MAIN\_STM32 & X & X & X & X & X & X & X & X \\
-MICRO\_ROS & X & -- & -- & -- & -- & -- & X & -- \\
-TRACTION & X & X & -- & -- & -- & X & X & -- \\
-STEERING & X & -- & X & -- & -- & X & X & -- \\
-BRAKE & X & -- & -- & X & -- & X & X & -- \\
-BMS\_MAIN & X & -- & -- & -- & X & -- & X & -- \\
-BMS\_AUX & X & -- & -- & -- & X & -- & X & -- \\
-BMS\_GATEWAY & X & -- & -- & -- & X & -- & X & -- \\
+GROUND\_CONTROL & X & -- & -- & -- & -- & -- & X & -- & -- \\
+MAIN\_STM32 & X & X & X & X & X & X & X & X & X \\
+ROS\_BRIDGE & X & -- & -- & -- & -- & -- & X & -- & -- \\
+TRACTION & X & X & -- & -- & -- & X & X & -- & X \\
+STEERING & X & -- & X & -- & -- & X & X & -- & X \\
+BRAKE & X & -- & -- & X & -- & X & X & -- & X \\
+BMS\_MAIN & X & -- & -- & -- & X & -- & X & -- & -- \\
+BMS\_AUX & X & -- & -- & -- & X & -- & X & -- & -- \\
+BMS\_GATEWAY & X & -- & -- & -- & X & -- & X & -- & -- \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -745,8 +776,9 @@ DEOS_NODE_MAIN_STM32
 DEOS_NODE_ROS_BRIDGE
 DEOS_NODE_STEERING
 DEOS_CLASS_CONFIG
-DEOS_SERVICE_STEERING
-DEOS_CMD_STEERING_SET_TARGET_ANGLE
+DEOS_SERVICE_MOTION
+DEOS_CMD_MOTION_CMD_VEL
+DEOS_CMD_MOTION_SET_STEERING_ANGLE
 DEOS_CMD_SET_PARAMETER
 DEOS_PARAM_STEERING_PID_KP
 DEOS_STATE_ACTIVE

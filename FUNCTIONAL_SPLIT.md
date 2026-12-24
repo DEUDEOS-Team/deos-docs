@@ -1,6 +1,6 @@
 # DEOS Sistem Mimarisi: Fonksiyonel Ayrım ve Sorumluluk Matrisi (Functional Split)
-**Sürüm:** `v0.1-DRAFT` (Erken Taslak)  
-**Tarih:** 13 Ekim 2026  
+**Sürüm:** `v0.2`
+**Tarih:** 24 Aralık 2026
 **Yazar:** Emir Arkalı (`emirarkali07@gmail.com`)  
 **Kapsam:** ROS 2 Otonom Sürüş, Ağ Köprüsü, Main STM32 (VCU), Aktüatör ECU'ları ve BMS Gateway
 
@@ -21,7 +21,7 @@ Temel amaç; **Otonom Sürüş (ROS 2 / IPC)**, **Merkezi Araç Kontrolcüsü (M
                                     ▼ UDP 5001
 ┌────────────────────────────────────────────────────────────────────────┐
 │             KATMAN 2: AĞ KÖPRÜSÜ (deos_ros_bridge)                     │
-│      Birim Dönüşümü, Ackermann Kinematiği, 200ms Komut Bekçisi        │
+│  Saf Fixed-Point Passthrough (MOTION 0x09 / CMD_VEL), 200ms Bekçi      │
 └───────────────────────────────────┬────────────────────────────────────┘
                                     │ DEOS Frame (Length + Header + Payload)
                                     ▼ UDP 5001
@@ -46,8 +46,8 @@ Temel amaç; **Otonom Sürüş (ROS 2 / IPC)**, **Merkezi Araç Kontrolcüsü (M
 |---|---|---|---|---|
 | **Çevre Algılama & SLAM** | **Tam Sorumlu** (LiDAR, Kamera, Harita) | İlgisiz | İlgisiz | İlgisiz |
 | **Yörünge & Hız Planlama** | **Tam Sorumlu** (`/cmd_vel`) | İlgisiz | İlgisiz | İlgisiz |
-| **Ackermann Kinematik Dönüşümü** | İlgisiz ($v, \omega$ üretir) | **Dönüştürücü** ($v, \omega \rightarrow v, \delta$) | Doğrulayıcı (Limit kontrolü) | İlgisiz |
-| **Birim Ölçekleme (SI $\leftrightarrow$ Fixed-Point)** | İlgisiz (Saf SI birimleri) | **Tam Sorumlu** | İlgisiz (Fixed-point kullanır) | İlgisiz (Fixed-point kullanır) |
+| **Kinematik Dönüşüm (Ackermann vb.)** | İlgisiz ($v, \omega$ üretir) | İlgisiz (Saf passthrough) | Yönlendirici (`CAN_BROADCAST`) | **İlgili ECU'lar** (Traction / Steering / Brake) |
+| **Birim Ölçekleme (SI $\leftrightarrow$ Fixed-Point)** | İlgisiz (Saf SI birimleri) | **Tam Sorumlu** (`0.001`) | İlgisiz (Fixed-point kullanır) | İlgisiz (Fixed-point kullanır) |
 | **Motor Tork & Hız PID** | İlgisiz | İlgisiz | İlgisiz | **Traction ECU** (1 kHz iç çevrim) |
 | **Direksiyon Açı PID & Konum**| İlgisiz | İlgisiz | İlgisiz | **Steering ECU** (Enkoder çevrimi) |
 | **Fren Basınç & EBS Denetimi**| İlgisiz | İlgisiz | Karar Verici (E-STOP tetikleme) | **Brake ECU** (Valf/Motor sürme) |
@@ -70,13 +70,12 @@ Temel amaç; **Otonom Sürüş (ROS 2 / IPC)**, **Merkezi Araç Kontrolcüsü (M
   4. Sürüş tamamlandığında ROS 2 `false` basar ve STM32 donanımı kapatır.
 
 ### 3.2. Kinematik vs Motor Sürücü Sınırı
-* **Kural:** ROS 2 aracı tek bir rijit cisim olarak modelleyerek doğrusal hız ($v = \text{linear.x}$) ve açısal sapma hızı ($\omega = \text{angular.z}$) üretir.
+* **Kural:** ROS 2 aracı tek bir rijit cisim olarak modelleyerek doğrusal hız ($v = \text{linear.x}$) ve açısal sapma hızı ($\omega = \text{angular.z}$) üretir. `deos_ros_bridge` hiçbir matematiksel/kinematik dönüşüm yapmaz.
 * **Akış:**
-  1. `deos_ros_bridge`, aracın dingil mesafesini ($L$) kullanarak Ackermann açısını hesaplar:
-     $$\delta = \arctan\left(\frac{L \cdot \omega}{v}\right)$$
-  2. Elde edilen tekerlek açısı ($\delta$) dereceye ve $0.01^\circ$ ölçeğine çevrilerek `DEOS_NODE_STEERING` düğümüne yollanır.
-  3. Hedef hız ($v$), $0.01\text{ m/s}$ ölçeğine çevrilerek `DEOS_NODE_TRACTION` düğümüne yollanır.
-  4. Traction ECU kendi içindeki PID/FOC motor sürücüsüyle tekerlek torkunu üretir. Otonom taraf motorun iç akımından veya voltajından soyutlanmıştır.
+  1. `deos_ros_bridge`, `linear.x` ($0.001\text{ m/s}$, işaretli `int16_t`) ve `angular.z` ($0.001\text{ rad/s}$, işaretli `int16_t`) değerlerini tek bir 4 baytlık `DEOS_SERVICE_MOTION (0x09) / DEOS_CMD_MOTION_CMD_VEL (0x01)` paketine yerleştirir.
+  2. Paket `DEOS_NODE_CAN_BROADCAST (0xFE)` hedefine gönderilir; Main STM32 bunu CAN-FD omurgasına aktarır.
+  3. Traction, Steering ve Brake ECU'ları aynı çerçevede hem gidiş hızı hem dönüş hızı bilgisini alır; Ackermann açısı, tork/fren harmanlama ve hız kontrolünü kendi mekanik parametreleriyle yerel olarak uygular.
+  4. Her ECU kendi içindeki PID/FOC motor sürücüsüyle aktüatör kontrolünü yürütür. Otonom taraf motor akım/voltajından soyutlanmıştır.
 
 ### 3.3. Güvenlik Hakemliği ve Yetki Hiyerarşisi (Command Arbitration)
 

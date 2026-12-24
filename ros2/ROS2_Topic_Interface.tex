@@ -53,7 +53,7 @@
     \textbf{DEOS ROS 2 Topic Arayüz Tasarımı}
 }
 \author{\textbf{Emir Arkalı} (\href{mailto:emirarkali07@gmail.com}{emirarkali07@gmail.com})\\DEOS -- Dokuz Eylül Otonom Sistemler}
-\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 18 Kasım 2026}
+\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 24 Aralık 2026}
 
 % ================================================================
 \begin{document}
@@ -83,8 +83,12 @@ ROS 2 açısından bridge iki temel göreve sahiptir:
 ROS 2 tarafında fiziksel büyüklükler SI birimleri kullanılarak taşınacaktır.
 ROS 2 düğümlerinde fixed-point ölçekleme kullanılmayacaktır.
 
-Gerekli ölçekleme veya gömülü sistem veri formatına dönüşüm,
-\texttt{deos\_ros\_bridge} içerisinde gerçekleştirilecektir.
+\texttt{deos\_ros\_bridge} hiçbir kinematik dönüşüm (Ackermann vb.) yapmaz;
+gelen \texttt{/cmd\_vel} (\texttt{linear.x} [m/s] ve \texttt{angular.z} [rad/s])
+değerlerini doğrudan 3 ondalık basamak fixed-point hassasiyetinde
+(\texttt{int16\_t}, \texttt{0.001 m/s} ve \texttt{0.001 rad/s}) tek bir 4 baytlık
+\texttt{DEOS\_SERVICE\_MOTION (0x09) / DEOS\_CMD\_MOTION\_CMD\_VEL (0x01)}
+çerçevesi olarak \texttt{DEOS\_NODE\_CAN\_BROADCAST (0xFE)} hedefine iletir.
 
 % ================================================================
 \section{ROS 2'den Bridge'e Gönderilen Topic'ler}
@@ -346,7 +350,18 @@ mekanizması uygulanacaktır.
 \end{verbatim}
 
 Bu süre içerisinde yeni bir \texttt{/cmd\_vel} mesajı alınmazsa,
-önceki hareket komutu geçersiz kabul edilmelidir.
+önceki hareket komutu geçersiz kabul edilmeli ve köprü sıfır hız komutu
+(\texttt{DEOS\_SERVICE\_MOTION / CMD\_VEL = 0, 0}) yayınlamalıdır.
+
+DEOS aktarım eşlemesi (saf passthrough, kinematik dönüşüm yok):
+
+\begin{verbatim}
+Service     : DEOS_SERVICE_MOTION (0x09)
+Command     : DEOS_CMD_MOTION_CMD_VEL (0x01)
+Destination : DEOS_NODE_CAN_BROADCAST (0xFE)
+Payload (4B): int16_t linear_x  (0.001 m/s,  <0 geri)
+              int16_t angular_z (0.001 rad/s, + sol)
+\end{verbatim}
 
 % ================================================================
 \subsection{\texttt{/vehicle/autonomy\_enable}}
