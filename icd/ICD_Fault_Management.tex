@@ -2,12 +2,12 @@
 \input{deos_icd_style.tex}
 
 \begin{document}
-\deosdocsetup{DOC-ICD-DIAG-004}{DEOS Fault Management \& Diagnostics ICD}{DIAGNOSTIC Servisi (\hex{01}) ve Global 16-Bit Hata Kay{\i}t Defteri}
+\deosdocsetup{DOC-ICD-DIAG-004}{DEOS DTC \& Diagnostics ICD}{DIAGNOSTIC Servisi (\hex{01}), Birle\c{s}ik \code{DTC} Komutu ve Global 16-Bit Kay{\i}t Defteri}
 
 \section{Ama\c{c} ve Kapsam}
-Bu dok\"uman, DEOS Protokol v2.0 (\hex{20}) i\c{c}erisinde tan{\i}mlanan \code{DEOS\_SERVICE\_DIAGNOSTIC} (\hex{01}) servisinin hata y\"onetimi, ar{\i}za sorgulama, ar{\i}za temizleme ve kenar-tetiklemeli (\textit{edge-triggered}) olay bildirim kurallar{\i}n{\i} tan{\i}mlar. Hat bazl{\i} a\u{g} istatistikleri (\code{DEOS\_CMD\_DIAG\_NET\_STATS}, \hex{03}) ayr{\i}nt{\i}l{\i} olarak \code{DOC-ICD-NET-003} dok\"uman{\i}nda yer al{\i}r.
+Bu dok\"uman, DEOS Protokol v2.0 (\hex{20}) i\c{c}erisinde tan{\i}mlanan \code{DEOS\_SERVICE\_DIAGNOSTIC} (\hex{01}) servisinin durumlu \textbf{DTC (Diagnostic Trouble Code)} y\"onetim modelini, sorgulama, tekil/toplu temizleme ve otomatik olay bildirim kurallar{\i}n{\i} tan{\i}mlar. Hat bazl{\i} a\u{g} istatistikleri (\code{DEOS\_CMD\_DIAG\_NET\_STATS}, \hex{03}) ayr{\i}nt{\i}l{\i} olarak \code{DOC-ICD-NET-003} dok\"uman{\i}nda yer al{\i}r.
 
-\deosnote{Protokol v2.0 Kural{\i}}{Global 16-bit \code{deos\_fault\_id\_t} uzay{\i} (\hex{0000}--\hex{08FF}) ve \code{deos\_fault\_record\_t} tel d\"uzeni v1.2 ile \%100 uyumlu korunmu\c{s}tur. Servis kodu \hex{01}, komut numaralar{\i} ise Desen A uyar{\i}nca bo\c{s}luksuz \hex{01}--\hex{04} olarak s{\i}k{\i}\c{s}t{\i}r{\i}lm{\i}\c{s}t{\i}r.}
+\deosnote{Birle\c{s}ik v2.0 DTC Modeli}{Ayr{\i} bir \code{FAULT\_EVENT} komutu kald{\i}r{\i}lm{\i}\c{s}t{\i}r. Hem istek-yan{\i}t tablo d\"ok\"um\"u hem de durum/severity de\u{g}i\c{s}iminde otomatik itilen olay bildirimi tek komut kodu olan \code{DEOS\_CMD\_DIAG\_DTC} (\hex{01}) alt{\i}nda \code{Message Class} (\code{REQUEST}/\code{RESPONSE} vs \code{EVENT}) ile ayr{\i}\c{s}t{\i}r{\i}l{\i}r. T\"um \code{RESPONSE} paketleri v2.0 standard{\i} uyar{\i}nca 0. baytta \code{deos\_result\_t} ta\c{s}{\i}r.}
 
 \section{Servis ve Komut Kay{\i}t Defteri (\code{DEOS\_SERVICE\_DIAGNOSTIC = 0x01})}
 
@@ -17,17 +17,17 @@ Bu dok\"uman, DEOS Protokol v2.0 (\hex{20}) i\c{c}erisinde tan{\i}mlanan \code{D
 \toprule
 \tblhead \textbf{Cmd} & \textbf{Sembol} & \textbf{Gelen S{\i}n{\i}f} & \textbf{Yan{\i}t / Yay{\i}n} & \textbf{A\c{c}{\i}klama} \\
 \midrule
-\hex{01} & \code{DEOS\_CMD\_DIAG\_FAULTS}       & \code{REQUEST} (0 B) & \code{RESPONSE} ak{\i}\c{s}{\i} (10 B + EOF) & D\"u\u{g}\"umdeki t\"um kay{\i}tl{\i} ar{\i}zalar{\i} 100~ms aral{\i}kla d\"oker; \hex{0000} ile biter. \\
-\hex{02} & \code{DEOS\_CMD\_DIAG\_CLEAR\_FAULTS} & \code{COMMAND} (0 B veya 2 B) & \code{RESPONSE} (1 B \code{result}) & Bo\c{s} payload: t\"um kay{\i}tlar{\i} siler; 2 B \code{fault\_id}: tekil ar{\i}zay{\i} siler. Unicast yan{\i}t zorunludur. \\
-\hex{03} & \code{DEOS\_CMD\_DIAG\_NET\_STATS}    & \code{REQUEST} (0--1 B) & \code{RESPONSE} (1 B + 30 B) & Ta\c{s}{\i}ma hatt{\i} istatistiklerini d\"oner (bkz. \code{DOC-ICD-NET-003}). \\
-\hex{04} & \code{DEOS\_CMD\_DIAG\_FAULT\_EVENT}  & --- & \code{EVENT} (10 B) & Yeni aktifle\c{s}en veya y\"ukselen \code{ERROR}/\code{CRITICAL} ar{\i}za i\c{c}in tek paketlik asenkron bildirim. \\
+\hex{01} & \code{DEOS\_CMD\_DIAG\_DTC} & \code{REQUEST} (0 B) & \code{RESPONSE} (11 B, 50~ms aral{\i}kl{\i}) & D\"u\u{g}\"umdeki t\"um kay{\i}tl{\i} DTC'leri \code{[res=0x00, 10 B]} bi\c{c}iminde tek tek d\"oker; \code{dtc\_id = 0x0000} (\code{END\_OF\_LIST}) ile biter. Me\c{s}gulken 1 B \code{[0x05]}. \\
+\hex{01} & \code{DEOS\_CMD\_DIAG\_DTC} & --- & \code{EVENT} (10 B ham) & Yeni kay{\i}t, durum de\u{g}i\c{s}imi (\code{INACTIVE}$\leftrightarrow$\code{ACTIVE}$\leftrightarrow$\code{LATCHED}) veya severity y\"ukselmesinde otomatik unicast itilir (\code{result\_code} ve EOF yok). \\
+\hex{02} & \code{DEOS\_CMD\_DIAG\_CLEAR\_DTCS} & \code{COMMAND} (0 B veya 2 B) & \code{RESPONSE} (1 B \code{res}) & \code{0 B}: t\"um kay{\i}tlar{\i} siler; \code{2 B uint16 dtc\_id LE}: yaln{\i}zca belirtilen DTC'yi siler (yoksa idempotent \code{SUCCESS}). Unicast yan{\i}t zorunludur. \\
+\hex{03} & \code{DEOS\_CMD\_DIAG\_NET\_STATS} & \code{REQUEST} (0--1 B) & \code{RESPONSE} (1 B + 30 B) & Ta\c{s}{\i}ma hatt{\i} istatistiklerini d\"oner (bkz. \code{DOC-ICD-NET-003}). \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-\section{Fault Kay{\i}t Modeli ve Tel Format{\i} (10 Byte, Little-Endian)}
+\section{DTC Kay{\i}t Modeli ve Tel Format{\i} (Little-Endian)}
 
-Her mant{\i}ksal DEOS d\"u\u{g}\"um\"u \code{deos\_core} i\c{c}inde kendi ba\u{g}{\i}ms{\i}z yerel ar{\i}za tablosunu tutar. \code{FAULTS} (\code{RESPONSE}) ve \code{FAULT\_EVENT} (\code{EVENT}) paketleri birebir ayn{\i} 10 baytl{\i}k \code{deos\_fault\_record\_t} yap{\i}s{\i}n{\i} ta\c{s}{\i}r:
+Her mant{\i}ksal DEOS d\"u\u{g}\"um\"u \code{deos\_core} i\c{c}inde kendi ba\u{g}{\i}ms{\i}z yerel DTC tablosunu (varsay{\i}lan 32 slot, \code{CONFIG\_DEOS\_MAX\_DTC\_RECORDS}) tutar. 10 baytl{\i}k \code{deos\_dtc\_record\_payload} yap{\i}s{\i}:
 
 \begin{center}
 \small
@@ -35,67 +35,58 @@ Her mant{\i}ksal DEOS d\"u\u{g}\"um\"u \code{deos\_core} i\c{c}inde kendi ba\u{g
 \toprule
 \tblhead \textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{Alan ve A\c{c}{\i}klama} \\
 \midrule
-0 & 2 B & \code{uint16\_t} & \code{fault\_id} --- Global 16-bit ar{\i}za kodu (\hex{0000} = \code{END\_OF\_LIST}). \\
+0 & 2 B & \code{uint16\_t} & \code{dtc\_id} --- Global 16-bit DTC kodu (\hex{0000} = \code{END\_OF\_LIST}). \\
 2 & 1 B & \code{uint8\_t}  & \code{severity} --- \hex{01} INFO, \hex{02} WARNING, \hex{03} ERROR, \hex{04} CRITICAL. \\
 3 & 1 B & \code{uint8\_t}  & \code{state} --- \hex{00} INACTIVE, \hex{01} ACTIVE, \hex{02} LATCHED. \\
-4 & 2 B & \code{uint16\_t} & \code{occurrence\_count} --- Ar{\i}zan{\i}n toplam tekrar say{\i}s{\i}. \\
+4 & 2 B & \code{uint16\_t} & \code{occurrence\_count} --- DTC'nin toplam tekrar say{\i}s{\i}. \\
 6 & 4 B & \code{uint32\_t} & \code{last\_occurrence\_ms} --- Son olu\c{s}um an{\i}ndaki d\"u\u{g}\"um uptime s\"uresi (ms). \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-\subsection{Severity ve State Sabitleri}
+\begin{itemize}
+    \item \textbf{\code{RESPONSE} (\hex{01}):} 11 B = \code{[0: result\_code (0x00)] + [1..10: deos\_dtc\_record\_payload]}. Hata/me\c{s}gul durumunda 1 B \code{[result\_code]}.
+    \item \textbf{\code{EVENT} (\hex{01}):} 10 B = \code{[0..9: deos\_dtc\_record\_payload]} (\code{result\_code} ve \code{END\_OF\_LIST} bulunmaz).
+\end{itemize}
+
+\subsection{Severity, State ve Otomatik Olay \"Oncelik E\c{s}lemesi}
 \begin{center}
 \small
-\begin{tabular}{c l p{0.8cm} c l}
+\begin{tabularx}{\textwidth}{c l c p{0.6cm} c l}
 \toprule
-\tblhead \textbf{Severity} & \textbf{Sembol} & & \textbf{State} & \textbf{Sembol} \\
+\tblhead \textbf{Severity} & \textbf{Sembol} & \textbf{EVENT \"Onceli\u{g}i} & & \textbf{State} & \textbf{Sembol} \\
 \midrule
-\hex{01} & \code{DEOS\_FAULT\_SEVERITY\_INFO}     & & \hex{00} & \code{DEOS\_FAULT\_STATE\_INACTIVE} \\
-\hex{02} & \code{DEOS\_FAULT\_SEVERITY\_WARNING}  & & \hex{01} & \code{DEOS\_FAULT\_STATE\_ACTIVE} \\
-\hex{03} & \code{DEOS\_FAULT\_SEVERITY\_ERROR}    & & \hex{02} & \code{DEOS\_FAULT\_STATE\_LATCHED} \\
-\hex{04} & \code{DEOS\_FAULT\_SEVERITY\_CRITICAL} & & & \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\section{Global 16-Bit Fault ID Kay{\i}t Defteri (\code{deos\_fault\_id\_t})}
-
-T\"um tel seviyesi hata sabitleri ve \code{deos\_fault\_name()} / \code{deos\_fault\_severity\_name()} \c{c}\"oz\"uc\"uleri Tek Do\u{g}ruluk Kayna\u{g}{\i} (SSOT) olarak \code{lib/deos\_protocol/include/deos/deos\_icd.h} dosyas{\i}nda tan{\i}ml{\i}d{\i}r.
-
-\subsection{Alan Blok Haritas{\i}}
-\begin{center}
-\small
-\begin{tabularx}{\textwidth}{c l Y}
-\toprule
-\tblhead \textbf{ID Aral{\i}\u{g}{\i}} & \textbf{Alt-Sistem} & \textbf{Kapsam} \\
-\midrule
-\hex{0000} & Sentinel & \code{DEOS\_FAULT\_ID\_END\_OF\_LIST} \\
-\hex{0001}--\hex{00FF} & Core \& Transport & Sistem, Abonelik, Router, Protokol, CAN-FD, LoRa, Ethernet, Dispatch, Supervisor \\
-\hex{0100}--\hex{01FF} & TRACTION & \.{I}nvert\"or, motor, h{\i}z/ak{\i}m/s{\i}cakl{\i}k hatalar{\i} \\
-\hex{0200}--\hex{02FF} & STEERING & QDEC enkoder, Hall sens\"or, CPR, motor/ak{\i}m hatalar{\i} \\
-\hex{0300}--\hex{03FF} & BRAKE & Fren akt\"uat\"or\"u, bas{\i}n\c{c}, endstop, komut zaman a\c{s}{\i}m{\i} \\
-\hex{0400}--\hex{04FF} & BMS & Paket voltaj/ak{\i}m/s{\i}cakl{\i}k, h\"ucre dengesizli\u{g}i \\
-\hex{0500}--\hex{05FF} & BMS\_GATEWAY & Ana/Yard{\i}mc{\i} BMS ileti\c{s}im kayb{\i}, Classic CAN / CAN-FD k\"opr\"u hatalar{\i} \\
-\hex{0600}--\hex{06FF} & SENSORS (IMU) & I2C hatt{\i}, ADXL345, ITG3205, manyetometre okuma hatalar{\i} \\
-\hex{0700}--\hex{07FF} & LIGHTING & GPIO ba\c{s}latma, a\c{c}{\i}k devre, k{\i}sa devre \\
-\hex{0800}--\hex{08FF} & CALIBRATION & \"On ko\c{s}ul, zaman a\c{s}{\i}m{\i}, g\"ur\"ult\"u, endstop, NVS/CRC hatalar{\i} \\
-\hex{F000}--\hex{FFFE} & Debug / Deneysel & Saha testi ve geli\c{s}tirme i\c{c}in ayr{\i}lm{\i}\c{s}t{\i}r \\
+\hex{01} & \code{DEOS\_DTC\_SEVERITY\_INFO}     & \code{BACKGROUND} (7) & & \hex{00} & \code{DEOS\_DTC\_STATE\_INACTIVE} \\
+\hex{02} & \code{DEOS\_DTC\_SEVERITY\_WARNING}  & \code{LOW} (6)        & & \hex{01} & \code{DEOS\_DTC\_STATE\_ACTIVE} \\
+\hex{03} & \code{DEOS\_DTC\_SEVERITY\_ERROR}    & \code{STATUS} (3)     & & \hex{02} & \code{DEOS\_DTC\_STATE\_LATCHED} \\
+\hex{04} & \code{DEOS\_DTC\_SEVERITY\_CRITICAL} & \code{EMERGENCY} (0)  & & & \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-\subsection{Resmi Global Fault ID Tablosu}
+\section{Davran{\i}\c{s} ve G\"uvenlik Kurallar{\i}}
+\begin{enumerate}
+    \item \textbf{Otomatik Durum/Severity Bildirimi (S{\i}f{\i}r A\u{g} Spam):} Kay{\i}t ilk olu\c{s}tu\u{g}unda, \code{INACTIVE}$\leftrightarrow$\code{ACTIVE}$\leftrightarrow$\code{LATCHED} ge\c{c}i\c{s}i ya\c{s}ad{\i}\u{g}{\i}nda veya severity y\"ukseldi\u{g}inde \code{DEOS\_VEHICLE\_DTC\_EVENT\_TARGETS} hedeflerine (\code{apps/common/include/vehicle/topology.h}, varsay{\i}lan \code{GROUND\_CONTROL = 0x02}) otomatik tekil 10 B \code{EVENT} g\"onderilir. Ayn{\i} aktif kayd{\i}n tekrar \c{c}a\u{g}r{\i}lmas{\i} yaln{\i}zca \code{occurrence\_count} art{\i}r{\i}r; konsol logu ise 5~s aral{\i}kla \"ozetlenir.
+    \item \textbf{Severity D\"u\c{s}\"{u}r\"{u}lemez:} \code{ACTIVE} veya \code{LATCHED} bir kayd{\i}n severity'si yaln{\i}zca y\"ukselebilir; d\"u\c{s}\"uk severity ile tekrar \code{raise} edilirse mevcut y\"uksek seviye korunur.
+    \item \textbf{Tablo Dolulu\u{g}u ve Tahliye (Eviction):} 32 slot doldu\u{g}unda \"once en eski/en d\"u\c{s}\"uk severity'li \code{INACTIVE} kay{\i}t, yoksa gelen kay{\i}ttan daha d\"u\c{s}\"uk severity'li en eski aktif kay{\i}t tahliye edilir. \code{CRITICAL} ar{\i}za tablo tamamen dolu olsa dahi \code{deos\_state\_on\_critical\_fault()} ge\c{c}i\c{s}ini \textbf{her ko\c{s}ulda} tetikler.
+    \item \textbf{Thread-Local Re-Entrancy Korumas{\i}:} Tekil global bayrak yerine thread ID tablosu kullan{\i}l{\i}r; farkl{\i} thread'lerin e\c{s}zamanl{\i} \code{DTC EVENT} bildirimleri birbirini yutmaz.
+    \item \textbf{Boot \"Oncesi Kay{\i}tlar{\i}n \.{I}letilmesi:} \code{deos\_start()} \"oncesinde olu\c{s}an DTC'ler \code{event\_pending} olarak i\c{s}aretlenir ve a\u{g} a\c{c}{\i}ld{\i}ktan 300~ms sonra 50~ms aral{\i}kla otomatik g\"onderilir.
+    \item \textbf{Kendini Korumada Bast{\i}rma:} Ta\c{s}{\i}y{\i}c{\i}n{\i}n kendi TX/bus-off DTC'leri (\code{CAN\_TX\_*}, \code{CAN\_BUS\_OFF}, \code{GW\_FD\_BUS\_OFF}, \code{GW\_CAN\_BUS\_OFF}, \code{LORA\_TX\_*}, \code{ETH\_TX\_*}, \code{ROUTER\_EMERGENCY\_TX\_FAILED}) sonsuz d\"ong\"uy\"u \"onlemek i\c{c}in olay itiminden hari\c{c} tutulur.
+\end{enumerate}
+
+\section{Global 16-Bit DTC ID Kay{\i}t Defteri (\code{deos\_dtc\_id\_t})}
+
+T\"um tel seviyesi DTC sabitleri ve \code{deos\_dtc\_name()} / \code{deos\_dtc\_severity\_name()} / \code{deos\_dtc\_state\_name()} \c{c}\"oz\"uc\"uleri Tek Do\u{g}ruluk Kayna\u{g}{\i} (SSOT) olarak \code{lib/deos\_protocol/include/deos/deos\_icd.h} dosyas{\i}nda tan{\i}ml{\i}d{\i}r.
 
 \begin{center}
 \footnotesize
 \begin{longtable}{c >{\ttfamily\scriptsize}p{6.9cm} p{7.3cm}}
 \toprule
-\tblhead \textbf{Fault ID} & \rmfamily\textbf{Sembolik \.{I}sim} & \textbf{Anlam / A\c{c}{\i}klama} \\
+\tblhead \textbf{DTC ID} & \rmfamily\textbf{Sembolik \.{I}sim} & \textbf{Anlam / A\c{c}{\i}klama} \\
 \midrule
 \endfirsthead
 \toprule
-\tblhead \textbf{Fault ID} & \rmfamily\textbf{Sembolik \.{I}sim} & \textbf{Anlam / A\c{c}{\i}klama} \\
+\tblhead \textbf{DTC ID} & \rmfamily\textbf{Sembolik \.{I}sim} & \textbf{Anlam / A\c{c}{\i}klama} \\
 \midrule
 \endhead
 \bottomrule
@@ -103,205 +94,189 @@ T\"um tel seviyesi hata sabitleri ve \code{deos\_fault\_name()} / \code{deos\_fa
 \bottomrule
 \endlastfoot
 
-\multicolumn{3}{c}{\textbf{Sistem \& Donan{\i}m Hatalar{\i} (\hex{0000}--\hex{000F})}} \\
+\multicolumn{3}{c}{\textbf{Sistem \& Donan{\i}m DTC'leri (\hex{0000}--\hex{000F})}} \\
 \midrule
-\hex{0000} & DEOS\_FAULT\_ID\_END\_OF\_LIST & Reserved --- Fault listesi sonu (EOF sentinel) \\
-\hex{0001} & DEOS\_FAULT\_INTERNAL\_SOFTWARE\_ERROR & Dahili yaz{\i}l{\i}m veya assertion hatas{\i} \\
-\hex{0002} & DEOS\_FAULT\_WATCHDOG\_RESET & MCU donan{\i}m watchdog (IWDG) reseti alg{\i}land{\i} \\
-\hex{0003} & DEOS\_FAULT\_INVALID\_CONFIGURATION & Eksik/ge\c{c}ersiz ba\c{s}lang{\i}\c{c} veya mekanik konfig\"urasyon \\
-\hex{0004} & DEOS\_FAULT\_COMMUNICATION\_TIMEOUT & Genel ileti\c{s}im zaman a\c{s}{\i}m{\i} \\
-\hex{0005} & DEOS\_FAULT\_LOCAL\_STORAGE\_ERROR & NVS/Flash okuma-yazma hatas{\i} \\
-\hex{0006} & DEOS\_FAULT\_ESTOP\_TRIGGERED & Fiziksel acil durdurma (E-STOP) bas{\i}ld{\i} \\
-\hex{0007} & DEOS\_FAULT\_MEMORY\_ALLOCATION\_FAILED & Bellek/havuz tahsis hatas{\i} \\
-\hex{0008} & DEOS\_FAULT\_WATCHDOG\_INIT\_FAILED & Donan{\i}m watchdog (IWDG) ba\c{s}lat{\i}lamad{\i} \\
-\hex{0009} & DEOS\_FAULT\_ESTOP\_HARDWARE\_FAULT & E-STOP GPIO okuma/donan{\i}m hatas{\i} (fail-safe) \\
-\hex{000A} & DEOS\_FAULT\_AUTONOMY\_TIMEOUT & \code{AUTONOMOUS}/\code{ACTIVE} modda \code{ROS\_BRIDGE} canl{\i}l{\i}k zaman a\c{s}{\i}m{\i} \\
-\hex{000B} & DEOS\_FAULT\_STATE\_TRANSITION\_REJECTED & Durum ge\c{c}i\c{s}i kural veya kap{\i} taraf{\i}ndan reddedildi \\
+\hex{0000} & DEOS\_DTC\_ID\_END\_OF\_LIST & Reserved --- DTC listesi sonu (EOF sentinel) \\
+\hex{0001} & DEOS\_DTC\_INTERNAL\_SOFTWARE\_ERROR & Dahili yaz{\i}l{\i}m veya assertion hatas{\i} \\
+\hex{0002} & DEOS\_DTC\_WATCHDOG\_RESET & MCU donan{\i}m watchdog (IWDG) reseti alg{\i}land{\i} \\
+\hex{0003} & DEOS\_DTC\_INVALID\_CONFIGURATION & Eksik/ge\c{c}ersiz ba\c{s}lang{\i}\c{c} veya mekanik konfig\"urasyon \\
+\hex{0004} & DEOS\_DTC\_COMMUNICATION\_TIMEOUT & Genel ileti\c{s}im zaman a\c{s}{\i}m{\i} \\
+\hex{0005} & DEOS\_DTC\_LOCAL\_STORAGE\_ERROR & NVS/Flash okuma-yazma hatas{\i} \\
+\hex{0006} & DEOS\_DTC\_ESTOP\_TRIGGERED & Fiziksel acil durdurma (E-STOP) bas{\i}ld{\i} \\
+\hex{0007} & DEOS\_DTC\_MEMORY\_ALLOCATION\_FAILED & Bellek/havuz tahsis hatas{\i} \\
+\hex{0008} & DEOS\_DTC\_WATCHDOG\_INIT\_FAILED & Donan{\i}m watchdog (IWDG) ba\c{s}lat{\i}lamad{\i} \\
+\hex{0009} & DEOS\_DTC\_ESTOP\_HARDWARE\_FAULT & E-STOP GPIO okuma/donan{\i}m hatas{\i} (fail-safe) \\
+\hex{000A} & DEOS\_DTC\_AUTONOMY\_TIMEOUT & \code{AUTONOMOUS}/\code{ACTIVE} modda \code{ROS\_BRIDGE} canl{\i}l{\i}k zaman a\c{s}{\i}m{\i} \\
+\hex{000B} & DEOS\_DTC\_STATE\_TRANSITION\_REJECTED & Durum ge\c{c}i\c{s}i kural veya kap{\i} taraf{\i}ndan reddedildi \\
 \midrule
-\multicolumn{3}{c}{\textbf{Telemetri \& Abonelik Hatalar{\i} (\hex{0010}--\hex{001F})}} \\
+\multicolumn{3}{c}{\textbf{Telemetri \& Abonelik DTC'leri (\hex{0010}--\hex{001F})}} \\
 \midrule
-\hex{0010} & DEOS\_FAULT\_SUB\_TABLE\_FULL & Abonelik tablosunda bo\c{s} slot kalmad{\i} (\code{DEOS\_RESULT\_BUSY}) \\
-\hex{0011} & DEOS\_FAULT\_SUB\_BROADCAST\_REJECTED & Broadcast hedefine abonelik iste\u{g}i reddedildi \\
-\hex{0012} & DEOS\_FAULT\_SUB\_MALFORMED\_PAYLOAD & \code{SUBSCRIBE}/\code{UNSUBSCRIBE} payload uzunlu\u{g}u/i\c{c}eri\u{g}i bozuk \\
-\hex{0013} & DEOS\_FAULT\_SUB\_HANDLER\_NOT\_FOUND & Abone olunmak istenen telemetri handler'{\i} kay{\i}tl{\i} de\u{g}il \\
-\hex{0014} & DEOS\_FAULT\_SUB\_DISPATCH\_FAILED & Abonelik telemetri \"ureticisi hata d\"ond\"u \\
+\hex{0010} & DEOS\_DTC\_SUB\_TABLE\_FULL & Abonelik tablosunda bo\c{s} slot kalmad{\i} (\code{DEOS\_RESULT\_BUSY}) \\
+\hex{0011} & DEOS\_DTC\_SUB\_BROADCAST\_REJECTED & Broadcast hedefine abonelik iste\u{g}i reddedildi \\
+\hex{0012} & DEOS\_DTC\_SUB\_MALFORMED\_PAYLOAD & \code{SUBSCRIBE}/\code{UNSUBSCRIBE} payload uzunlu\u{g}u/i\c{c}eri\u{g}i bozuk \\
+\hex{0013} & DEOS\_DTC\_SUB\_HANDLER\_NOT\_FOUND & Abone olunmak istenen telemetri handler'{\i} kay{\i}tl{\i} de\u{g}il \\
+\hex{0014} & DEOS\_DTC\_SUB\_DISPATCH\_FAILED & Abonelik telemetri \"ureticisi hata d\"ond\"u \\
 \midrule
-\multicolumn{3}{c}{\textbf{Y\"onlendirici (Router) Hatalar{\i} (\hex{0020}--\hex{002F})}} \\
+\multicolumn{3}{c}{\textbf{Y\"onlendirici (Router) DTC'leri (\hex{0020}--\hex{002F})}} \\
 \midrule
-\hex{0020} & DEOS\_FAULT\_ROUTER\_NO\_POLICY & Router rota politikas{\i} (\code{lookup\_fn}) atanmam{\i}\c{s} \\
-\hex{0021} & DEOS\_FAULT\_ROUTER\_UNMAPPED\_ROUTE & Hedef d\"u\u{g}\"um rota tablosunda tan{\i}ml{\i} de\u{g}il (DROP) \\
-\hex{0022} & DEOS\_FAULT\_ROUTER\_TRP\_UNAVAILABLE & Hedef ta\c{s}{\i}ma hatt{\i} ba\c{s}lat{\i}lmam{\i}\c{s} veya kay{\i}tl{\i} de\u{g}il \\
-\hex{0023} & DEOS\_FAULT\_ROUTER\_LOOPBACK\_DETECTED & Split Horizon: paket geldi\u{g}i hatta geri g\"onderilmek istendi \\
-\hex{0024} & DEOS\_FAULT\_ROUTER\_QUEUE\_FULL & Router dahili kuyru\u{g}u doldu \\
-\hex{0025} & DEOS\_FAULT\_ROUTER\_SOURCE\_SPOOFING & Kaynak d\"u\u{g}\"um ID'si geldi\u{g}i fiziksel hatla uyu\c{s}muyor \\
-\hex{0026} & DEOS\_FAULT\_ROUTER\_ACCESS\_DENIED & Kaynak d\"u\u{g}\"um rol\"u ilgili komut/servis i\c{c}in yetkisiz (ACL) \\
-\hex{0027} & DEOS\_FAULT\_ROUTER\_EMERGENCY\_TX\_FAILED & \code{DEOS\_PRIO\_EMERGENCY} acil yay{\i}n{\i} hedef hatta iletilemedi \\
+\hex{0020} & DEOS\_DTC\_ROUTER\_NO\_POLICY & Router rota politikas{\i} (\code{lookup\_fn}) atanmam{\i}\c{s} \\
+\hex{0021} & DEOS\_DTC\_ROUTER\_UNMAPPED\_ROUTE & Hedef d\"u\u{g}\"um rota tablosunda tan{\i}ml{\i} de\u{g}il (DROP) \\
+\hex{0022} & DEOS\_DTC\_ROUTER\_TRP\_UNAVAILABLE & Hedef ta\c{s}{\i}ma hatt{\i} ba\c{s}lat{\i}lmam{\i}\c{s} veya kay{\i}tl{\i} de\u{g}il \\
+\hex{0023} & DEOS\_DTC\_ROUTER\_LOOPBACK\_DETECTED & Split Horizon: paket geldi\u{g}i hatta geri g\"onderilmek istendi \\
+\hex{0024} & DEOS\_DTC\_ROUTER\_QUEUE\_FULL & Router dahili kuyru\u{g}u doldu \\
+\hex{0025} & DEOS\_DTC\_ROUTER\_SOURCE\_SPOOFING & Kaynak d\"u\u{g}\"um ID'si geldi\u{g}i fiziksel hatla uyu\c{s}muyor \\
+\hex{0026} & DEOS\_DTC\_ROUTER\_ACCESS\_DENIED & Kaynak d\"u\u{g}\"um rol\"u ilgili komut/servis i\c{c}in yetkisiz (ACL) \\
+\hex{0027} & DEOS\_DTC\_ROUTER\_EMERGENCY\_TX\_FAILED & \code{DEOS\_PRIO\_EMERGENCY} acil yay{\i}n{\i} hedef hatta iletilemedi \\
 \midrule
-\multicolumn{3}{c}{\textbf{Protokol \& \c{C}er\c{c}eve Hatalar{\i} (\hex{0030}--\hex{003F})}} \\
+\multicolumn{3}{c}{\textbf{Protokol \& \c{C}er\c{c}eve DTC'leri (\hex{0030}--\hex{003F})}} \\
 \midrule
-\hex{0030} & DEOS\_FAULT\_PROTOCOL\_VERSION\_MISMATCH & Desteklenmeyen DEOS protokol s\"ur\"um\"u ($\neq \hex{20}$) \\
-\hex{0031} & DEOS\_FAULT\_FRAME\_HEADER\_TOO\_SHORT & Evrensel ba\c{s}l{\i}k 9 bayttan k{\i}sa \\
-\hex{0032} & DEOS\_FAULT\_PAYLOAD\_TOO\_LARGE & Payload \code{DEOS\_MAX\_PAYLOAD\_LEN} (60 B) s{\i}n{\i}r{\i}n{\i} a\c{s}{\i}yor \\
-\hex{0033} & DEOS\_FAULT\_FRAME\_CRC\_MISMATCH & \c{C}er\c{c}eve CRC-16 do\u{g}rulama hatas{\i} \\
-\hex{0034} & DEOS\_FAULT\_FRAME\_DECODE\_FAILED & \c{C}er\c{c}eve decode edilemedi / bozuk paket \\
+\hex{0030} & DEOS\_DTC\_PROTOCOL\_VERSION\_MISMATCH & Desteklenmeyen DEOS protokol s\"ur\"um\"u ($\neq \hex{20}$) \\
+\hex{0031} & DEOS\_DTC\_FRAME\_HEADER\_TOO\_SHORT & Evrensel ba\c{s}l{\i}k 9 bayttan k{\i}sa \\
+\hex{0032} & DEOS\_DTC\_PAYLOAD\_TOO\_LARGE & Payload \code{DEOS\_MAX\_PAYLOAD\_LEN} (60 B) s{\i}n{\i}r{\i}n{\i} a\c{s}{\i}yor \\
+\hex{0033} & DEOS\_DTC\_FRAME\_CRC\_MISMATCH & \c{C}er\c{c}eve CRC-16 do\u{g}rulama hatas{\i} \\
+\hex{0034} & DEOS\_DTC\_FRAME\_DECODE\_FAILED & \c{C}er\c{c}eve decode edilemedi / bozuk paket \\
 \midrule
-\multicolumn{3}{c}{\textbf{CAN / CAN-FD Ta\c{s}{\i}y{\i}c{\i} Hatalar{\i} (\hex{0040}--\hex{005F})}} \\
+\multicolumn{3}{c}{\textbf{CAN / CAN-FD Ta\c{s}{\i}y{\i}c{\i} DTC'leri (\hex{0040}--\hex{005F})}} \\
 \midrule
-\hex{0040} & DEOS\_FAULT\_CAN\_DEV\_NOT\_READY & FDCAN donan{\i}m ayg{\i}t{\i} haz{\i}r de\u{g}il \\
-\hex{0041} & DEOS\_FAULT\_CAN\_MODE\_NOT\_SUPPORTED & CAN-FD modu donan{\i}mca desteklenmiyor \\
-\hex{0042} & DEOS\_FAULT\_CAN\_FILTER\_INSTALL\_FAILED & Donan{\i}msal CAN RX filtresi kurulamad{\i} \\
-\hex{0043} & DEOS\_FAULT\_CAN\_RX\_QUEUE\_FULL & CAN RX kuyru\u{g}u ta\c{s}t{\i} \\
-\hex{0044} & DEOS\_FAULT\_CAN\_TX\_QUEUE\_FULL & CAN normal TX kuyru\u{g}u doldu \\
-\hex{0045} & DEOS\_FAULT\_CAN\_TX\_SEND\_FAILED & Zephyr \code{can\_send()} ba\c{s}ar{\i}s{\i}z veya zaman a\c{s}{\i}m{\i} \\
-\hex{0046} & DEOS\_FAULT\_CAN\_FRAME\_DECODE\_ERR & Gelen CAN-FD frame DEOS mesaj{\i}na \c{c}evrilemedi \\
-\hex{0047} & DEOS\_FAULT\_CAN\_BUS\_OFF & CAN denetleyici Bus-Off durumuna d\"u\c{s}t\"u \\
-\hex{0048} & DEOS\_FAULT\_CAN\_EMERG\_TX\_QUEUE\_FULL & CAN acil (\code{DEOS\_PRIO\_EMERGENCY}) TX kuyru\u{g}u doydu \\
+\hex{0040} & DEOS\_DTC\_CAN\_DEV\_NOT\_READY & FDCAN donan{\i}m ayg{\i}t{\i} haz{\i}r de\u{g}il \\
+\hex{0041} & DEOS\_DTC\_CAN\_MODE\_NOT\_SUPPORTED & CAN-FD modu donan{\i}mca desteklenmiyor \\
+\hex{0042} & DEOS\_DTC\_CAN\_FILTER\_INSTALL\_FAILED & Donan{\i}msal CAN RX filtresi kurulamad{\i} \\
+\hex{0043} & DEOS\_DTC\_CAN\_RX\_QUEUE\_FULL & CAN RX kuyru\u{g}u ta\c{s}t{\i} \\
+\hex{0044} & DEOS\_DTC\_CAN\_TX\_QUEUE\_FULL & CAN normal TX kuyru\u{g}u doldu \\
+\hex{0045} & DEOS\_DTC\_CAN\_TX\_SEND\_FAILED & Zephyr \code{can\_send()} ba\c{s}ar{\i}s{\i}z veya zaman a\c{s}{\i}m{\i} \\
+\hex{0046} & DEOS\_DTC\_CAN\_FRAME\_DECODE\_ERR & Gelen CAN-FD frame DEOS mesaj{\i}na \c{c}evrilemedi \\
+\hex{0047} & DEOS\_DTC\_CAN\_BUS\_OFF & CAN denetleyici Bus-Off durumuna d\"u\c{s}t\"u \\
+\hex{0048} & DEOS\_DTC\_CAN\_EMERG\_TX\_QUEUE\_FULL & CAN acil (\code{DEOS\_PRIO\_EMERGENCY}) TX kuyru\u{g}u doydu \\
 \midrule
-\multicolumn{3}{c}{\textbf{UART / LoRa Ta\c{s}{\i}y{\i}c{\i} Hatalar{\i} (\hex{0060}--\hex{007F})}} \\
+\multicolumn{3}{c}{\textbf{UART / LoRa Ta\c{s}{\i}y{\i}c{\i} DTC'leri (\hex{0060}--\hex{007F})}} \\
 \midrule
-\hex{0060} & DEOS\_FAULT\_LORA\_DEV\_NOT\_READY & LoRa UART ayg{\i}t{\i} haz{\i}r de\u{g}il \\
-\hex{0061} & DEOS\_FAULT\_LORA\_TX\_QUEUE\_FULL & LoRa TX kuyru\u{g}u doldu \\
-\hex{0062} & DEOS\_FAULT\_LORA\_RX\_BUFFER\_OVERFLOW & LoRa RX ring buffer ta\c{s}t{\i} \\
-\hex{0063} & DEOS\_FAULT\_LORA\_CRC\_MISMATCH & Havadan gelen paketin CRC-16 de\u{g}eri hatal{\i} \\
-\hex{0064} & DEOS\_FAULT\_LORA\_FRAME\_MALFORMED & LoRa paket ba\c{s}l{\i}\u{g}{\i} veya uzunlu\u{g}u bozuk \\
-\hex{0065} & DEOS\_FAULT\_LORA\_ACK\_TIMEOUT & ACK beklenen pakete yan{\i}t gelmedi \\
-\hex{0066} & DEOS\_FAULT\_LORA\_UART\_HW\_ERR & LoRa UART donan{\i}m hatas{\i} (overrun/framing/parity/noise) \\
-\hex{0067} & DEOS\_FAULT\_LORA\_AUX\_NOT\_READY & LoRa mod\"ul AUX pini haz{\i}r de\u{g}il veya tan{\i}ms{\i}z \\
+\hex{0060} & DEOS\_DTC\_LORA\_DEV\_NOT\_READY & LoRa UART ayg{\i}t{\i} haz{\i}r de\u{g}il \\
+\hex{0061} & DEOS\_DTC\_LORA\_TX\_QUEUE\_FULL & LoRa TX kuyru\u{g}u doldu \\
+\hex{0062} & DEOS\_DTC\_LORA\_RX\_BUFFER\_OVERFLOW & LoRa RX ring buffer ta\c{s}t{\i} \\
+\hex{0063} & DEOS\_DTC\_LORA\_CRC\_MISMATCH & Havadan gelen paketin CRC-16 de\u{g}eri hatal{\i} \\
+\hex{0064} & DEOS\_DTC\_LORA\_FRAME\_MALFORMED & LoRa paket ba\c{s}l{\i}\u{g}{\i} veya uzunlu\u{g}u bozuk \\
+\hex{0065} & DEOS\_DTC\_LORA\_ACK\_TIMEOUT & ACK beklenen pakete yan{\i}t gelmedi \\
+\hex{0066} & DEOS\_DTC\_LORA\_UART\_HW\_ERR & LoRa UART donan{\i}m hatas{\i} (overrun/framing/parity/noise) \\
+\hex{0067} & DEOS\_DTC\_LORA\_AUX\_NOT\_READY & LoRa mod\"ul AUX pini haz{\i}r de\u{g}il veya tan{\i}ms{\i}z \\
 \midrule
-\multicolumn{3}{c}{\textbf{Ethernet Ta\c{s}{\i}y{\i}c{\i} Hatalar{\i} (\hex{0080}--\hex{009F})}} \\
+\multicolumn{3}{c}{\textbf{Ethernet Ta\c{s}{\i}y{\i}c{\i} DTC'leri (\hex{0080}--\hex{009F})}} \\
 \midrule
-\hex{0080} & DEOS\_FAULT\_ETH\_LINK\_DOWN & Ethernet kablosu tak{\i}l{\i} de\u{g}il veya link yok \\
-\hex{0081} & DEOS\_FAULT\_ETH\_SOCKET\_CREATE\_FAILED & UDP soketi olu\c{s}turulamad{\i} \\
-\hex{0082} & DEOS\_FAULT\_ETH\_SOCKET\_BIND\_FAILED & Soket yerel porta bind veya peer'a connect edilemedi \\
-\hex{0083} & DEOS\_FAULT\_ETH\_TX\_QUEUE\_FULL & Ethernet TX kuyru\u{g}u doldu \\
-\hex{0084} & DEOS\_FAULT\_ETH\_TX\_SEND\_FAILED & Soket send/sendto hatas{\i} veya zaman a\c{s}{\i}m{\i} \\
-\hex{0085} & DEOS\_FAULT\_ETH\_CLIENT\_DISCONNECTED & Ba\u{g}l{\i} istemci ba\u{g}lant{\i}s{\i} koptu \\
-\hex{0086} & DEOS\_FAULT\_ETH\_FRAME\_DECODE\_ERR & Ethernet UDP datagram uzunlu\u{g}u/\c{c}er\c{c}evesi bozuk \\
-\hex{0087} & DEOS\_FAULT\_ETH\_RX\_RECV\_FAILED & Ethernet UDP soket \code{recv} hatas{\i} \\
+\hex{0080} & DEOS\_DTC\_ETH\_LINK\_DOWN & Ethernet kablosu tak{\i}l{\i} de\u{g}il veya link yok \\
+\hex{0081} & DEOS\_DTC\_ETH\_SOCKET\_CREATE\_FAILED & UDP soketi olu\c{s}turulamad{\i} \\
+\hex{0082} & DEOS\_DTC\_ETH\_SOCKET\_BIND\_FAILED & Soket yerel porta bind veya peer'a connect edilemedi \\
+\hex{0083} & DEOS\_DTC\_ETH\_TX\_QUEUE\_FULL & Ethernet TX kuyru\u{g}u doldu \\
+\hex{0084} & DEOS\_DTC\_ETH\_TX\_SEND\_FAILED & Soket send/sendto hatas{\i} veya zaman a\c{s}{\i}m{\i} \\
+\hex{0085} & DEOS\_DTC\_ETH\_CLIENT\_DISCONNECTED & Ba\u{g}l{\i} istemci ba\u{g}lant{\i}s{\i} koptu \\
+\hex{0086} & DEOS\_DTC\_ETH\_FRAME\_DECODE\_ERR & Ethernet UDP datagram uzunlu\u{g}u/\c{c}er\c{c}evesi bozuk \\
+\hex{0087} & DEOS\_DTC\_ETH\_RX\_RECV\_FAILED & Ethernet UDP soket \code{recv} hatas{\i} \\
 \midrule
-\multicolumn{3}{c}{\textbf{Da\u{g}{\i}t{\i}c{\i} (Dispatcher) Hatalar{\i} (\hex{00A0}--\hex{00AF})}} \\
+\multicolumn{3}{c}{\textbf{Da\u{g}{\i}t{\i}c{\i} (Dispatcher) DTC'leri (\hex{00A0}--\hex{00AF})}} \\
 \midrule
-\hex{00A0} & DEOS\_FAULT\_DISPATCH\_TABLE\_FULL & Handler kay{\i}t tablosunda yer kalmad{\i} \\
-\hex{00A1} & DEOS\_FAULT\_DISPATCH\_DUPLICATE\_HANDLER & Ayn{\i} (d\"u\u{g}\"um, servis, komut, s{\i}n{\i}f) i\c{c}in m\"ukerrer handler kayd{\i} \\
-\hex{00A2} & DEOS\_FAULT\_DISPATCH\_HANDLER\_NOT\_FOUND & Gelen komut i\c{c}in kay{\i}tl{\i} handler yok \\
+\hex{00A0} & DEOS\_DTC\_DISPATCH\_TABLE\_FULL & Handler kay{\i}t tablosunda yer kalmad{\i} \\
+\hex{00A1} & DEOS\_DTC\_DISPATCH\_DUPLICATE\_HANDLER & Ayn{\i} (d\"u\u{g}\"um, servis, komut, s{\i}n{\i}f) i\c{c}in m\"ukerrer handler kayd{\i} \\
+\hex{00A2} & DEOS\_DTC\_DISPATCH\_HANDLER\_NOT\_FOUND & Gelen komut i\c{c}in kay{\i}tl{\i} handler yok \\
 \midrule
-\multicolumn{3}{c}{\textbf{G\"ozetleyici, Mod \& Arming Hatalar{\i} (\hex{00B0}--\hex{00BF})}} \\
+\multicolumn{3}{c}{\textbf{G\"ozetleyici, Mod \& Arming DTC'leri (\hex{00B0}--\hex{00BF})}} \\
 \midrule
-\hex{00B0} & DEOS\_FAULT\_ECU\_TIMEOUT\_TRACTION & \code{TRACTION} (\hex{10}) heartbeat watchdog zaman a\c{s}{\i}m{\i} \\
-\hex{00B1} & DEOS\_FAULT\_ECU\_TIMEOUT\_STEERING & \code{STEERING} (\hex{11}) heartbeat watchdog zaman a\c{s}{\i}m{\i} \\
-\hex{00B2} & DEOS\_FAULT\_ECU\_TIMEOUT\_BRAKE & \code{BRAKE} (\hex{12}) heartbeat watchdog zaman a\c{s}{\i}m{\i} \\
-\hex{00B3} & DEOS\_FAULT\_ECU\_TIMEOUT\_BMS\_MAIN & \code{BMS\_MAIN} (\hex{20}) heartbeat watchdog zaman a\c{s}{\i}m{\i} \\
-\hex{00B4} & DEOS\_FAULT\_ECU\_TIMEOUT\_BMS\_AUX & \code{BMS\_AUX} (\hex{21}) heartbeat watchdog zaman a\c{s}{\i}m{\i} \\
-\hex{00B5} & DEOS\_FAULT\_AUTONOMY\_LINK\_ABSENT & \code{MANUAL}/pasif modda \code{ROS\_BRIDGE} ba\u{g}lant{\i}s{\i} yok \\
-\hex{00B6} & DEOS\_FAULT\_AUTONOMY\_CMD\_IN\_MANUAL & \code{MANUAL} modda \code{ROS\_BRIDGE} kontrol komutu geldi \\
-\hex{00B7} & DEOS\_FAULT\_ARMING\_BLOCKED\_ECU\_NOT\_READY & \code{STANDBY $\rightarrow$ READY} haz{\i}r olmayan kritik ECU nedeniyle reddedildi \\
-\hex{00B8} & DEOS\_FAULT\_REMOTE\_ECU\_FAULT\_ESCALATION & Uzak bir ECU \code{FAULT} bildirdi\u{g}i i\c{c}in sistem \code{FAULT}'a \c{c}ekildi \\
-\hex{00B9} & DEOS\_FAULT\_REMOTE\_ESTOP\_ESCALATION & Uzak E-STOP sahibi ECU \code{SAFE} bildirdi\u{g}i i\c{c}in sistem \code{SAFE}'e \c{c}ekildi \\
-\hex{00BA} & DEOS\_FAULT\_ECU\_SUBSCRIBE\_REJECTED & Kritik ECU \code{HEARTBEAT} abonelik iste\u{g}ini reddetti \\
-\hex{00BB} & DEOS\_FAULT\_MODE\_CHANGE\_REJECTED & \code{MODE} de\u{g}i\c{s}im iste\u{g}i ge\c{c}ersiz durum, yetki veya parametre nedeniyle reddedildi \\
+\hex{00B0} & DEOS\_DTC\_ECU\_TIMEOUT\_TRACTION & \code{TRACTION} (\hex{10}) heartbeat watchdog zaman a\c{s}{\i}m{\i} \\
+\hex{00B1} & DEOS\_DTC\_ECU\_TIMEOUT\_STEERING & \code{STEERING} (\hex{11}) heartbeat watchdog zaman a\c{s}{\i}m{\i} \\
+\hex{00B2} & DEOS\_DTC\_ECU\_TIMEOUT\_BRAKE & \code{BRAKE} (\hex{12}) heartbeat watchdog zaman a\c{s}{\i}m{\i} \\
+\hex{00B3} & DEOS\_DTC\_ECU\_TIMEOUT\_BMS\_MAIN & \code{BMS\_MAIN} (\hex{20}) heartbeat watchdog zaman a\c{s}{\i}m{\i} \\
+\hex{00B4} & DEOS\_DTC\_ECU\_TIMEOUT\_BMS\_AUX & \code{BMS\_AUX} (\hex{21}) heartbeat watchdog zaman a\c{s}{\i}m{\i} \\
+\hex{00B5} & DEOS\_DTC\_AUTONOMY\_LINK\_ABSENT & \code{MANUAL}/pasif modda \code{ROS\_BRIDGE} ba\u{g}lant{\i}s{\i} yok \\
+\hex{00B6} & DEOS\_DTC\_AUTONOMY\_CMD\_IN\_MANUAL & \code{MANUAL} modda \code{ROS\_BRIDGE} kontrol komutu geldi \\
+\hex{00B7} & DEOS\_DTC\_ARMING\_BLOCKED\_ECU\_NOT\_READY & \code{STANDBY $\rightarrow$ READY} haz{\i}r olmayan kritik ECU nedeniyle reddedildi \\
+\hex{00B8} & DEOS\_DTC\_REMOTE\_ECU\_FAULT\_ESCALATION & Uzak bir ECU \code{FAULT} bildirdi\u{g}i i\c{c}in sistem \code{FAULT}'a \c{c}ekildi \\
+\hex{00B9} & DEOS\_DTC\_REMOTE\_ESTOP\_ESCALATION & Uzak E-STOP sahibi ECU \code{SAFE} bildirdi\u{g}i i\c{c}in sistem \code{SAFE}'e \c{c}ekildi \\
+\hex{00BA} & DEOS\_DTC\_ECU\_SUBSCRIBE\_REJECTED & Kritik ECU \code{HEARTBEAT} abonelik iste\u{g}ini reddetti \\
+\hex{00BB} & DEOS\_DTC\_MODE\_CHANGE\_REJECTED & \code{MODE} de\u{g}i\c{s}im iste\u{g}i ge\c{c}ersiz durum, yetki veya parametre nedeniyle reddedildi \\
 \midrule
-\multicolumn{3}{c}{\textbf{Traction Hatalar{\i} (\hex{0100}--\hex{01FF})}} \\
+\multicolumn{3}{c}{\textbf{Traction DTC'leri (\hex{0100}--\hex{01FF})}} \\
 \midrule
-\hex{0100} & DEOS\_FAULT\_TRACTION\_CMD\_TIMEOUT & \code{ACTIVE} modda tahrik h{\i}z/tork komutu zaman a\c{s}{\i}m{\i} \\
-\hex{0101} & DEOS\_FAULT\_TRACTION\_INVERTER\_FAULT & Motor s\"ur\"uc\"u / inverter donan{\i}m ar{\i}zas{\i} \\
-\hex{0102} & DEOS\_FAULT\_TRACTION\_OVERCURRENT & Tahrik motoru a\c{s}{\i}r{\i} ak{\i}m s{\i}n{\i}r{\i}n{\i} a\c{s}t{\i} \\
-\hex{0103} & DEOS\_FAULT\_TRACTION\_MOTOR\_OVERTEMP & Tahrik motoru a\c{s}{\i}r{\i} s{\i}cakl{\i}k \\
-\hex{0104} & DEOS\_FAULT\_TRACTION\_INVERTER\_OVERTEMP & \.{I}nverter / s\"ur\"uc\"u a\c{s}{\i}r{\i} s{\i}cakl{\i}k \\
-\hex{0105} & DEOS\_FAULT\_TRACTION\_SPEED\_SENSOR\_FAULT & Tekerlek/motor h{\i}z sens\"or\"u ar{\i}zas{\i} \\
-\hex{0106} & DEOS\_FAULT\_TRACTION\_GEAR\_MISMATCH & Rezerve / hareket y\"on\"u uyumsuzlu\u{g}u \\
+\hex{0100} & DEOS\_DTC\_TRACTION\_CMD\_TIMEOUT & \code{ACTIVE} modda tahrik h{\i}z/tork komutu zaman a\c{s}{\i}m{\i} \\
+\hex{0101} & DEOS\_DTC\_TRACTION\_INVERTER\_FAULT & Motor s\"ur\"uc\"u / inverter donan{\i}m ar{\i}zas{\i} \\
+\hex{0102} & DEOS\_DTC\_TRACTION\_OVERCURRENT & Tahrik motoru a\c{s}{\i}r{\i} ak{\i}m s{\i}n{\i}r{\i}n{\i} a\c{s}t{\i} \\
+\hex{0103} & DEOS\_DTC\_TRACTION\_MOTOR\_OVERTEMP & Tahrik motoru a\c{s}{\i}r{\i} s{\i}cakl{\i}k \\
+\hex{0104} & DEOS\_DTC\_TRACTION\_INVERTER\_OVERTEMP & \.{I}nverter / s\"ur\"uc\"u a\c{s}{\i}r{\i} s{\i}cakl{\i}k \\
+\hex{0105} & DEOS\_DTC\_TRACTION\_SPEED\_SENSOR\_FAULT & Tekerlek/motor h{\i}z sens\"or\"u ar{\i}zas{\i} \\
+\hex{0106} & DEOS\_DTC\_TRACTION\_GEAR\_MISMATCH & Rezerve / hareket y\"on\"u uyumsuzlu\u{g}u \\
 \midrule
-\multicolumn{3}{c}{\textbf{Steering Hatalar{\i} (\hex{0200}--\hex{02FF})}} \\
+\multicolumn{3}{c}{\textbf{Steering DTC'leri (\hex{0200}--\hex{02FF})}} \\
 \midrule
-\hex{0200} & DEOS\_FAULT\_STEERING\_ENCODER\_NOT\_READY & Direksiyon enkoderi (QDEC) ba\c{s}lat{\i}lamad{\i} veya haz{\i}r de\u{g}il \\
-\hex{0201} & DEOS\_FAULT\_STEERING\_HALL\_NOT\_READY & Hall merkez-s{\i}f{\i}r sens\"or\"u ba\c{s}lat{\i}lamad{\i} veya haz{\i}r de\u{g}il \\
-\hex{0202} & DEOS\_FAULT\_STEERING\_CPR\_MISMATCH & Yap{\i}land{\i}r{\i}lan \code{ENCODER\_CPR} ile donan{\i}m CPR uyu\c{s}muyor \\
-\hex{0203} & DEOS\_FAULT\_STEERING\_CMD\_TIMEOUT & \code{ACTIVE}/\code{READY} modda direksiyon komutu zaman a\c{s}{\i}m{\i} \\
-\hex{0204} & DEOS\_FAULT\_STEERING\_MOTOR\_NOT\_READY & Direksiyon motor s\"ur\"uc\"us\"u ba\c{s}lat{\i}lamad{\i} veya haz{\i}r de\u{g}il \\
-\hex{0205} & DEOS\_FAULT\_STEERING\_OVERCURRENT & Direksiyon motoru a\c{s}{\i}r{\i} ak{\i}m s{\i}n{\i}r{\i}n{\i} a\c{s}t{\i} \\
+\hex{0200} & DEOS\_DTC\_STEERING\_ENCODER\_NOT\_READY & Direksiyon enkoderi (QDEC) ba\c{s}lat{\i}lamad{\i} veya haz{\i}r de\u{g}il \\
+\hex{0201} & DEOS\_DTC\_STEERING\_HALL\_NOT\_READY & Hall merkez-s{\i}f{\i}r sens\"or\"u ba\c{s}lat{\i}lamad{\i} veya haz{\i}r de\u{g}il \\
+\hex{0202} & DEOS\_DTC\_STEERING\_CPR\_MISMATCH & Yap{\i}land{\i}r{\i}lan \code{ENCODER\_CPR} ile donan{\i}m CPR uyu\c{s}muyor \\
+\hex{0203} & DEOS\_DTC\_STEERING\_CMD\_TIMEOUT & \code{ACTIVE}/\code{READY} modda direksiyon komutu zaman a\c{s}{\i}m{\i} \\
+\hex{0204} & DEOS\_DTC\_STEERING\_MOTOR\_NOT\_READY & Direksiyon motor s\"ur\"uc\"us\"u ba\c{s}lat{\i}lamad{\i} veya haz{\i}r de\u{g}il \\
+\hex{0205} & DEOS\_DTC\_STEERING\_OVERCURRENT & Direksiyon motoru a\c{s}{\i}r{\i} ak{\i}m s{\i}n{\i}r{\i}n{\i} a\c{s}t{\i} \\
 \midrule
-\multicolumn{3}{c}{\textbf{Brake Hatalar{\i} (\hex{0300}--\hex{03FF})}} \\
+\multicolumn{3}{c}{\textbf{Brake DTC'leri (\hex{0300}--\hex{03FF})}} \\
 \midrule
-\hex{0300} & DEOS\_FAULT\_BRAKE\_CMD\_TIMEOUT & \code{ACTIVE} modda fren komutu zaman a\c{s}{\i}m{\i} \\
-\hex{0301} & DEOS\_FAULT\_BRAKE\_PRESSURE\_SENSOR\_FAULT & Hidrolik fren bas{\i}n\c{c} sens\"or\"u kopuk/ar{\i}zal{\i} \\
-\hex{0302} & DEOS\_FAULT\_BRAKE\_ACTUATOR\_STALL & Fren akt\"uat\"or\"u s{\i}k{\i}\c{s}t{\i} veya hedefe ula\c{s}amad{\i} \\
-\hex{0303} & DEOS\_FAULT\_BRAKE\_OVERCURRENT & Fren akt\"uat\"or\"u a\c{s}{\i}r{\i} ak{\i}m s{\i}n{\i}r{\i}n{\i} a\c{s}t{\i} \\
-\hex{0304} & DEOS\_FAULT\_BRAKE\_ENDSTOP\_FAULT & Fren mekanik limit/endstop sens\"or\"u ar{\i}zal{\i} \\
-\hex{0305} & DEOS\_FAULT\_BRAKE\_LOW\_PRESSURE & Fren hatt{\i} bas{\i}nc{\i} g\"uvenli e\c{s}i\u{g}in alt{\i}nda \\
+\hex{0300} & DEOS\_DTC\_BRAKE\_CMD\_TIMEOUT & \code{ACTIVE} modda fren komutu zaman a\c{s}{\i}m{\i} \\
+\hex{0301} & DEOS\_DTC\_BRAKE\_PRESSURE\_SENSOR\_FAULT & Hidrolik fren bas{\i}n\c{c} sens\"or\"u kopuk/ar{\i}zal{\i} \\
+\hex{0302} & DEOS\_DTC\_BRAKE\_ACTUATOR\_STALL & Fren akt\"uat\"or\"u s{\i}k{\i}\c{s}t{\i} veya hedefe ula\c{s}amad{\i} \\
+\hex{0303} & DEOS\_DTC\_BRAKE\_OVERCURRENT & Fren akt\"uat\"or\"u a\c{s}{\i}r{\i} ak{\i}m s{\i}n{\i}r{\i}n{\i} a\c{s}t{\i} \\
+\hex{0304} & DEOS\_DTC\_BRAKE\_ENDSTOP\_FAULT & Fren mekanik limit/endstop sens\"or\"u ar{\i}zal{\i} \\
+\hex{0305} & DEOS\_DTC\_BRAKE\_LOW\_PRESSURE & Fren hatt{\i} bas{\i}nc{\i} g\"uvenli e\c{s}i\u{g}in alt{\i}nda \\
 \midrule
-\multicolumn{3}{c}{\textbf{BMS Hatalar{\i} (\hex{0400}--\hex{04FF})}} \\
+\multicolumn{3}{c}{\textbf{BMS DTC'leri (\hex{0400}--\hex{04FF})}} \\
 \midrule
-\hex{0400} & DEOS\_FAULT\_BMS\_PACK\_OVERVOLTAGE & Batarya paketi a\c{s}{\i}r{\i} voltaj \\
-\hex{0401} & DEOS\_FAULT\_BMS\_PACK\_UNDERVOLTAGE & Batarya paketi d\"u\c{s}\"uk voltaj \\
-\hex{0402} & DEOS\_FAULT\_BMS\_CHARGE\_OVERCURRENT & \c{S}arj a\c{s}{\i}r{\i} ak{\i}m \\
-\hex{0403} & DEOS\_FAULT\_BMS\_DISCHARGE\_OVERCURRENT & De\c{s}arj a\c{s}{\i}r{\i} ak{\i}m \\
-\hex{0404} & DEOS\_FAULT\_BMS\_OVERTEMPERATURE & Batarya a\c{s}{\i}r{\i} s{\i}cakl{\i}k \\
-\hex{0405} & DEOS\_FAULT\_BMS\_UNDERTEMPERATURE & Batarya d\"u\c{s}\"uk s{\i}cakl{\i}k \\
-\hex{0406} & DEOS\_FAULT\_BMS\_CELL\_IMBALANCE & H\"ucreler aras{\i} voltaj dengesizli\u{g}i \\
-\hex{0407} & DEOS\_FAULT\_BMS\_INTERNAL\_ERROR & Daly BMS dahili donan{\i}m/yaz{\i}l{\i}m ar{\i}zas{\i} \\
-\hex{0408} & DEOS\_FAULT\_BMS\_INVALID\_MEASUREMENT & Fiziksel s{\i}n{\i}r d{\i}\c{s}{\i} veya ge\c{c}ersiz BMS \"ol\c{c}\"um\"u \\
+\hex{0400} & DEOS\_DTC\_BMS\_PACK\_OVERVOLTAGE & Batarya paketi a\c{s}{\i}r{\i} voltaj \\
+\hex{0401} & DEOS\_DTC\_BMS\_PACK\_UNDERVOLTAGE & Batarya paketi d\"u\c{s}\"uk voltaj \\
+\hex{0402} & DEOS\_DTC\_BMS\_CHARGE\_OVERCURRENT & \c{S}arj a\c{s}{\i}r{\i} ak{\i}m \\
+\hex{0403} & DEOS\_DTC\_BMS\_DISCHARGE\_OVERCURRENT & De\c{s}arj a\c{s}{\i}r{\i} ak{\i}m \\
+\hex{0404} & DEOS\_DTC\_BMS\_OVERTEMPERATURE & Batarya a\c{s}{\i}r{\i} s{\i}cakl{\i}k \\
+\hex{0405} & DEOS\_DTC\_BMS\_UNDERTEMPERATURE & Batarya d\"u\c{s}\"uk s{\i}cakl{\i}k \\
+\hex{0406} & DEOS\_DTC\_BMS\_CELL\_IMBALANCE & H\"ucreler aras{\i} voltaj dengesizli\u{g}i \\
+\hex{0407} & DEOS\_DTC\_BMS\_INTERNAL\_ERROR & Daly BMS dahili donan{\i}m/yaz{\i}l{\i}m ar{\i}zas{\i} \\
+\hex{0408} & DEOS\_DTC\_BMS\_INVALID\_MEASUREMENT & Fiziksel s{\i}n{\i}r d{\i}\c{s}{\i} veya ge\c{c}ersiz BMS \"ol\c{c}\"um\"u \\
 \midrule
-\multicolumn{3}{c}{\textbf{BMS Gateway Hatalar{\i} (\hex{0500}--\hex{05FF})}} \\
+\multicolumn{3}{c}{\textbf{BMS Gateway DTC'leri (\hex{0500}--\hex{05FF})}} \\
 \midrule
-\hex{0500} & DEOS\_FAULT\_GW\_MAIN\_COMM\_LOST & Ana Daly BMS (\hex{01}) Classic CAN ileti\c{s}imi kesildi \\
-\hex{0501} & DEOS\_FAULT\_GW\_AUX\_COMM\_LOST & Yard{\i}mc{\i} Daly BMS (\hex{02}) Classic CAN ileti\c{s}imi kesildi \\
-\hex{0502} & DEOS\_FAULT\_GW\_CAN\_BUS\_OFF & Daly Classic CAN (\code{fdcan2}) hatt{\i} Bus-Off \\
-\hex{0503} & DEOS\_FAULT\_GW\_FD\_BUS\_OFF & DEOS CAN-FD (\code{fdcan1}) hatt{\i} Bus-Off \\
-\hex{0504} & DEOS\_FAULT\_GW\_INVALID\_FRAME & Ge\c{c}ersiz Daly BMS \c{c}er\c{c}evesi \\
-\hex{0505} & DEOS\_FAULT\_GW\_PROTOCOL\_ERROR & BMS gateway protokol veya parse hatas{\i} \\
+\hex{0500} & DEOS\_DTC\_GW\_MAIN\_COMM\_LOST & Ana Daly BMS (\hex{01}) Classic CAN ileti\c{s}imi kesildi \\
+\hex{0501} & DEOS\_DTC\_GW\_AUX\_COMM\_LOST & Yard{\i}mc{\i} Daly BMS (\hex{02}) Classic CAN ileti\c{s}imi kesildi \\
+\hex{0502} & DEOS\_DTC\_GW\_CAN\_BUS\_OFF & Daly Classic CAN (\code{fdcan2}) hatt{\i} Bus-Off \\
+\hex{0503} & DEOS\_DTC\_GW\_FD\_BUS\_OFF & DEOS CAN-FD (\code{fdcan1}) hatt{\i} Bus-Off \\
+\hex{0504} & DEOS\_DTC\_GW\_INVALID\_FRAME & Ge\c{c}ersiz Daly BMS \c{c}er\c{c}evesi \\
+\hex{0505} & DEOS\_DTC\_GW\_PROTOCOL\_ERROR & BMS gateway protokol veya parse hatas{\i} \\
 \midrule
-\multicolumn{3}{c}{\textbf{Sens\"or / IMU Hatalar{\i} (\hex{0600}--\hex{06FF})}} \\
+\multicolumn{3}{c}{\textbf{Sens\"or / IMU DTC'leri (\hex{0600}--\hex{06FF})}} \\
 \midrule
-\hex{0600} & DEOS\_FAULT\_IMU\_I2C\_BUS\_ERROR & IMU I2C ayg{\i}t{\i} haz{\i}r de\u{g}il veya SCL/SDA kilitli \\
-\hex{0601} & DEOS\_FAULT\_IMU\_ACCEL\_NOT\_FOUND & ADXL345 (\hex{53}) NACK veya yanl{\i}\c{s} \code{DEVID} \\
-\hex{0602} & DEOS\_FAULT\_IMU\_GYRO\_NOT\_FOUND & ITG3205 (\hex{68}) NACK veya yanl{\i}\c{s} \code{WHO\_AM\_I} \\
-\hex{0603} & DEOS\_FAULT\_IMU\_MAG\_NOT\_FOUND & Manyetometre (HMC5883L/QMC5883L) bulunamad{\i} (6-DOF devam) \\
-\hex{0604} & DEOS\_FAULT\_IMU\_READ\_FAILED & \c{C}al{\i}\c{s}ma zaman{\i}nda IMU veri okuma/kurtarma ba\c{s}ar{\i}s{\i}z \\
+\hex{0600} & DEOS\_DTC\_IMU\_I2C\_BUS\_ERROR & IMU I2C ayg{\i}t{\i} haz{\i}r de\u{g}il veya SCL/SDA kilitli \\
+\hex{0601} & DEOS\_DTC\_IMU\_ACCEL\_NOT\_FOUND & ADXL345 (\hex{53}) NACK veya yanl{\i}\c{s} \code{DEVID} \\
+\hex{0602} & DEOS\_DTC\_IMU\_GYRO\_NOT\_FOUND & ITG3205 (\hex{68}) NACK veya yanl{\i}\c{s} \code{WHO\_AM\_I} \\
+\hex{0603} & DEOS\_DTC\_IMU\_MAG\_NOT\_FOUND & Manyetometre (HMC5883L/QMC5883L) bulunamad{\i} (6-DOF devam) \\
+\hex{0604} & DEOS\_DTC\_IMU\_READ\_FAILED & \c{C}al{\i}\c{s}ma zaman{\i}nda IMU veri okuma/kurtarma ba\c{s}ar{\i}s{\i}z \\
 \midrule
-\multicolumn{3}{c}{\textbf{Ayd{\i}nlatma (Lighting) Hatalar{\i} (\hex{0700}--\hex{07FF})}} \\
+\multicolumn{3}{c}{\textbf{Ayd{\i}nlatma (Lighting) DTC'leri (\hex{0700}--\hex{07FF})}} \\
 \midrule
-\hex{0700} & DEOS\_FAULT\_LIGHTING\_GPIO\_INIT\_FAILED & Ayd{\i}nlatma \c{c}{\i}k{\i}\c{s} GPIO/LED donan{\i}m{\i} ba\c{s}lat{\i}lamad{\i} \\
-\hex{0701} & DEOS\_FAULT\_LIGHTING\_OPEN\_LOAD & Far/sinyal a\c{c}{\i}k devre \\
-\hex{0702} & DEOS\_FAULT\_LIGHTING\_SHORT\_CIRCUIT & Far/sinyal k{\i}sa devre veya a\c{s}{\i}r{\i} ak{\i}m \\
+\hex{0700} & DEOS\_DTC\_LIGHTING\_GPIO\_INIT\_FAILED & Ayd{\i}nlatma \c{c}{\i}k{\i}\c{s} GPIO/LED donan{\i}m{\i} ba\c{s}lat{\i}lamad{\i} \\
+\hex{0701} & DEOS\_DTC\_LIGHTING\_OPEN\_LOAD & Far/sinyal a\c{c}{\i}k devre \\
+\hex{0702} & DEOS\_DTC\_LIGHTING\_SHORT\_CIRCUIT & Far/sinyal k{\i}sa devre veya a\c{s}{\i}r{\i} ak{\i}m \\
 \midrule
-\multicolumn{3}{c}{\textbf{Kalibrasyon (Calibration) Hatalar{\i} (\hex{0800}--\hex{08FF})}} \\
+\multicolumn{3}{c}{\textbf{Kalibrasyon (Calibration) DTC'leri (\hex{0800}--\hex{08FF})}} \\
 \midrule
-\hex{0800} & DEOS\_FAULT\_CAL\_PRECONDITION\_FAILED & Kalibrasyon \"on ko\c{s}ullar{\i} sa\u{g}lanmad{\i} \\
-\hex{0801} & DEOS\_FAULT\_CAL\_TIMEOUT & Kalibrasyon rutini zaman a\c{s}{\i}m{\i}na u\u{g}rad{\i} \\
-\hex{0802} & DEOS\_FAULT\_CAL\_SENSOR\_NOISE & Kalibrasyon s{\i}ras{\i}nda a\c{s}{\i}r{\i} sens\"or g\"ur\"ult\"us\"u \\
-\hex{0803} & DEOS\_FAULT\_CAL\_ENDSTOP\_NOT\_FOUND & Mekanik son nokta (endstop) tespit edilemedi \\
-\hex{0804} & DEOS\_FAULT\_CAL\_OVERCURRENT & Kalibrasyon s{\i}ras{\i}nda a\c{s}{\i}r{\i} ak{\i}m \\
-\hex{0805} & DEOS\_FAULT\_CAL\_STORAGE\_ERROR & Kalibrasyon sonucu NVS'ye yaz{\i}lamad{\i} \\
-\hex{0806} & DEOS\_FAULT\_CAL\_DATA\_CORRUPT & Kay{\i}tl{\i} kalibrasyon verisi CRC/b\"ut\"unl\"uk hatal{\i} \\
-\hex{0807} & DEOS\_FAULT\_CAL\_UNCALIBRATED & D\"u\u{g}\"um hen\"uz kalibre edilmemi\c{s} \\
+\hex{0800} & DEOS\_DTC\_CAL\_PRECONDITION\_FAILED & Kalibrasyon \"on ko\c{s}ullar{\i} sa\u{g}lanmad{\i} \\
+\hex{0801} & DEOS\_DTC\_CAL\_TIMEOUT & Kalibrasyon rutini zaman a\c{s}{\i}m{\i}na u\u{g}rad{\i} \\
+\hex{0802} & DEOS\_DTC\_CAL\_SENSOR\_NOISE & Kalibrasyon s{\i}ras{\i}nda a\c{s}{\i}r{\i} sens\"or g\"ur\"ult\"us\"u \\
+\hex{0803} & DEOS\_DTC\_CAL\_ENDSTOP\_NOT\_FOUND & Mekanik son nokta (endstop) tespit edilemedi \\
+\hex{0804} & DEOS\_DTC\_CAL\_OVERCURRENT & Kalibrasyon s{\i}ras{\i}nda a\c{s}{\i}r{\i} ak{\i}m \\
+\hex{0805} & DEOS\_DTC\_CAL\_STORAGE\_ERROR & Kalibrasyon sonucu NVS'ye yaz{\i}lamad{\i} \\
+\hex{0806} & DEOS\_DTC\_CAL\_DATA\_CORRUPT & Kay{\i}tl{\i} kalibrasyon verisi CRC/b\"ut\"unl\"uk hatal{\i} \\
+\hex{0807} & DEOS\_DTC\_CAL\_UNCALIBRATED & D\"u\u{g}\"um hen\"uz kalibre edilmemi\c{s} \\
 \end{longtable}
 \end{center}
 
-\section{Komut Davran{\i}\c{s}lar{\i}}
-
-\subsection{\code{FAULTS} (\hex{01}) --- Tam Ar{\i}za Tablosu D\"ok\"um\"u}
-\code{DEOS\_CLASS\_REQUEST} ile bo\c{s} (0 B) payload g\"onderilir. Hedef d\"u\u{g}\"um kendi yerel tablosundaki her kayd{\i} ba\u{g}{\i}ms{\i}z bir 10 baytl{\i}k \code{DEOS\_CLASS\_RESPONSE} paketi olarak nominal \textbf{100~ms} aral{\i}kla g\"onderir. Listenin sonu, t\"um alanlar{\i} s{\i}f{\i}r olan \code{fault\_id = 0x0000} (\code{DEOS\_FAULT\_ID\_END\_OF\_LIST}) paketi ile kapat{\i}l{\i}r. Hi\c{c} ar{\i}za yoksa do\u{g}rudan EOF paketi d\"on\"ul\"ur.
-
-\subsection{\code{CLEAR\_FAULTS} (\hex{02}) --- Kay{\i}t Temizleme}
-\code{DEOS\_CLASS\_COMMAND} ile g\"onderilir. Bo\c{s} payload (0 B) t\"um kay{\i}tlar{\i}, 2 baytl{\i}k Little-Endian \code{fault\_id} ise yaln{\i}zca belirtilen ar{\i}zay{\i} temizler. Unicast isteklerde \code{DEOS\_CLASS\_RESPONSE} (1 B \code{deos\_result\_t}) d\"on\"ul\"ur. Devam eden fiziksel bir hata ko\c{s}ulu temizleme sonras{\i} yeniden tetiklenebilir.
-
-\subsection{\code{FAULT\_EVENT} (\hex{04}) --- Otomatik Kenar-Tetiklemeli Ar{\i}za Bildirimi}
-Herhangi bir d\"u\u{g}\"umde \code{ERROR} (\hex{03}) veya \code{CRITICAL} (\hex{04}) seviyesinde bir ar{\i}za \textbf{ilk kez aktifle\c{s}ti\u{g}inde} (yeni kay{\i}t, \code{INACTIVE $\rightarrow$ ACTIVE} ge\c{c}i\c{s}i veya severity y\"ukselmesi) \code{deos\_core}, \code{deos\_fault\_add\_event\_target()} ile tan{\i}ml{\i} hedeflere (ara\c{c} SSOT: \code{apps/common/include/vehicle/topology.h}, varsay{\i}lan \code{DEOS\_NODE\_GROUND\_CONTROL = 0x02}) tek paketlik 10 B \code{DEOS\_CLASS\_EVENT} bildirimi iter.
-\begin{itemize}
-    \item \code{END\_OF\_LIST} g\"onderilmez; LoRa hava s\"uresini ikiye katlamaz ve s\"uren \code{FAULTS} d\"ok\"um\"uyle \c{c}ak{\i}\c{s}maz.
-    \item \"Oncelik: \code{CRITICAL} i\c{c}in \code{DEOS\_PRIO\_EMERGENCY} (0), \code{ERROR} i\c{c}in \code{DEOS\_PRIO\_STATUS} (3).
-    \item Zaten \code{ACTIVE}/\code{LATCHED} olan ayn{\i} ar{\i}zada yaln{\i}zca \code{occurrence\_count} artar; a\u{g}a tekrar bas{\i}lmaz.
-    \item \code{deos\_start()} \"oncesinde ve ta\c{s}{\i}y{\i}c{\i}n{\i}n kendi TX/bus-off hatalar{\i}nda re-entrant d\"ong\"uye kar\c{s}{\i} bast{\i}r{\i}l{\i}r.
-\end{itemize}
-
-\section{\c{C}ekirdek K\"ut\"uphane Fault API'si (\code{deos\_fault.h})}
+\section{\c{C}ekirdek K\"ut\"uphane DTC API'si (\code{deos\_dtc.h})}
 \begin{lstlisting}[language=C]
-int  deos_fault_raise(uint16_t fault_id, deos_fault_severity_t severity);
-int  deos_fault_set_inactive(uint16_t fault_id);
-int  deos_fault_latch(uint16_t fault_id);
-int  deos_fault_clear(uint16_t fault_id);
-int  deos_fault_clear_all(void);
-bool deos_fault_is_active(uint16_t fault_id);
-int  deos_fault_add_event_target(deos_node_id_t target);
+int  deos_dtc_raise(uint16_t dtc_id, deos_dtc_severity_t severity);
+int  deos_dtc_set_inactive(uint16_t dtc_id);
+int  deos_dtc_latch(uint16_t dtc_id);
+int  deos_dtc_clear(uint16_t dtc_id);
+int  deos_dtc_clear_all(void);
+bool deos_dtc_is_active(uint16_t dtc_id);
+bool deos_dtc_has_active_critical(void);
+int  deos_dtc_add_event_target(deos_node_id_t target);
 /* Coklu mantiksal dugumlu uygulamalar (or. BMS Gateway) icin *_for_node() eslenikleri mevcuttur. */
 \end{lstlisting}
 

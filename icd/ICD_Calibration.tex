@@ -44,7 +44,7 @@ DEOS Protokol v2.0 (\hex{20}) ekosisteminde kalibrasyon i\c{s}lemleri \code{DEOS
 1 & 1 B & \code{uint8\_t}  & \code{active\_routine} (\code{deos\_cal\_routine\_id\_t}) \\
 2 & 1 B & \code{uint8\_t}  & \code{progress\_pct} (\code{0..100}) \\
 3 & 1 B & \code{uint8\_t}  & \code{step\_id} (Rutin i\c{c}i alt ad{\i}m indeksi) \\
-4 & 2 B & \code{uint16\_t} & \code{last\_fault\_id} (Hata varsa \hex{0800}+, yoksa \hex{0000}) \\
+4 & 2 B & \code{uint16\_t} & \code{last\_dtc\_id} (Hata varsa \hex{0800}+, yoksa \hex{0000}) \\
 6 & 2 B & \code{uint16\_t} & \code{valid\_mask} (Ge\c{c}erli kal{\i}c{\i} kayda sahip rutin bitmask'i) \\
 \bottomrule
 \end{tabularx}
@@ -103,7 +103,7 @@ Tek bayt \code{uint8\_t routine\_id} ta\c{s}{\i}r (\hex{00}: son tamamlanan veya
 \hex{03} & \code{DEOS\_CAL\_STATE\_COMPLETED\_UNSAVED}& \"Ol\c{c}\"um tamamland{\i}, RAM'de haz{\i}r; \code{SAVE\_RESULT} bekliyor. \\
 \hex{04} & \code{DEOS\_CAL\_STATE\_SAVED}             & Sonu\c{c} kal{\i}c{\i} NVS haf{\i}zaya yaz{\i}ld{\i}. \\
 \hex{05} & \code{DEOS\_CAL\_STATE\_ABORTED}           & Operat\"or veya E-STOP ile iptal edildi. \\
-\hex{06} & \code{DEOS\_CAL\_STATE\_FAILED}            & Hata ile sonland{\i} (\code{last\_fault\_id} \hex{0800}--\hex{0807} aral{\i}\u{g}{\i}nda). \\
+\hex{06} & \code{DEOS\_CAL\_STATE\_FAILED}            & Hata ile sonland{\i} (\code{last\_dtc\_id} \hex{0800}--\hex{0807} aral{\i}\u{g}{\i}nda). \\
 \bottomrule
 \end{tabularx}
 \end{center}

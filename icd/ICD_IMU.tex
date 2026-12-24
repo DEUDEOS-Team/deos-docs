@@ -8,7 +8,7 @@
 \code{DEOS\_SERVICE\_IMU} (\hex{09}), DEOS Protokol v2.0 (\hex{20}) ile sens\"or verilerini ta\c{s}{\i}yan ba\u{g}{\i}ms{\i}z bir alan servisi olarak tan{\i}mlanm{\i}\c{s}t{\i}r.
 \begin{itemize}
     \item \textbf{Mant{\i}ksal D\"u\u{g}\"um Adresi:} \code{DEOS\_NODE\_IMU} (\hex{13}) --- mevcut ara\c{c} donan{\i}m{\i}nda \code{DEOS\_NODE\_MAIN\_STM32} (\hex{01}) \"uzerinde sanal d\"u\u{g}\"um (\textit{hosted virtual node}) olarak bar{\i}nd{\i}r{\i}l{\i}r; gelecekte ayr{\i} bir MCU'ya ta\c{s}{\i}nd{\i}\u{g}{\i}nda tel protokol\"u de\u{g}i\c{s}mez.
-    \item \textbf{Fiziksel Sens\"or (GY-85 / I2C1):} ADXL345 ivme\"ol\c{c}er (\hex{53}), ITG3205 jiroskop (\hex{68}) ve HMC5883L/QMC5883L manyetometre (\hex{1E}/\hex{0D}). Manyetometre alg{\i}lanmazsa 6-DOF olarak \c{c}al{\i}\c{s}maya devam eder (\code{DEOS\_FAULT\_IMU\_MAG\_NOT\_FOUND}, \hex{0603}).
+    \item \textbf{Fiziksel Sens\"or (GY-85 / I2C1):} ADXL345 ivme\"ol\c{c}er (\hex{53}), ITG3205 jiroskop (\hex{68}) ve HMC5883L/QMC5883L manyetometre (\hex{1E}/\hex{0D}). Manyetometre alg{\i}lanmazsa 6-DOF olarak \c{c}al{\i}\c{s}maya devam eder (\code{DEOS\_DTC\_IMU\_MAG\_NOT\_FOUND}, \hex{0603}).
     \item \textbf{Se\c{c}ici Sorgu Avantaj{\i}:} \.{I}stemciler t\"um 9-DOF verisini tek pakette (\code{ALL\_DATA}, 18 B) alabilece\u{g}i gibi bant geni\c{s}li\u{g}i tasarrufu i\c{c}in yaln{\i}zca \code{ACCEL}, \code{GYRO} veya \code{MAG} eksenine (6 B) abone olabilir.
 \end{itemize}
 

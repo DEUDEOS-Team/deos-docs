@@ -47,8 +47,8 @@ CAN-FD arbitrasyonunda d\"u\c{s}\"uk say\i sal de\u{g}erler \"onceliklidir. S\i 
 \tblhead \textbf{ID} & \textbf{Sembol} & \textbf{Semantik ve Tel Format\i} & \textbf{RESPONSE Kural\i} \\
 \midrule
 \hex{0} & \code{DEOS\_CLASS\_SETPOINT} & 20--50 Hz s\"urekli s\"ur\"u\c{s}/hedef ak\i \c{s}\i\ (\code{MOTION/*}). & \textbf{ASLA} \\
-\hex{1} & \code{DEOS\_CLASS\_COMMAND} & Ayr\i k durum/aksiyon/yazma emri (\code{STATE}, \code{MODE}, \code{CAL/*}, \code{PARAM/*}, \code{SET\_*}, \code{CLEAR\_FAULTS}). & \textbf{Unicast'te ZORUNLU} \\
-\hex{2} & \code{DEOS\_CLASS\_EVENT} & Asenkron olay bildirimi (\code{DIAGNOSTIC/FAULT\_EVENT}). & \textbf{ASLA} \\
+\hex{1} & \code{DEOS\_CLASS\_COMMAND} & Ayr\i k durum/aksiyon/yazma emri (\code{STATE}, \code{MODE}, \code{CAL/*}, \code{PARAM/*}, \code{SET\_*}, \code{CLEAR\_DTCS}). & \textbf{Unicast'te ZORUNLU} \\
+\hex{2} & \code{DEOS\_CLASS\_EVENT} & Asenkron olay bildirimi (\code{DIAGNOSTIC/DTC (EVENT)}). & \textbf{ASLA} \\
 \hex{3} & \code{DEOS\_CLASS\_STATUS} & Periyodik/abonelik telemetri yay\i n\i\ (\code{HEARTBEAT}, \code{*/STATUS}, \code{IMU/*}). \textbf{Saf g\"ovde} (\code{result\_code} YOK). & \textbf{ASLA} \\
 \hex{4} & \code{DEOS\_CLASS\_REQUEST} & Yaln\i zca okuma/sorgulama/abonelik iste\u{g}i. Broadcast \code{REQUEST} yoksay\i l\i r. & \textbf{Unicast'te ZORUNLU} \\
 \hex{5} & \code{DEOS\_CLASS\_RESPONSE} & \code{REQUEST} veya unicast \code{COMMAND} yan\i t\i. \textbf{Bayt 0 = \code{deos\_result\_t}}, ard\i ndan opsiyonel g\"ovde. & \textbf{ASLA} \\
@@ -63,13 +63,13 @@ CAN-FD arbitrasyonunda d\"u\c{s}\"uk say\i sal de\u{g}erler \"onceliklidir. S\i 
 \toprule
 \tblhead \textbf{De\u{g}er} & \textbf{Sembol} & \textbf{Kullan\i m Alan\i} \\
 \midrule
-0 & \code{DEOS\_PRIO\_EMERGENCY} & E-STOP (\code{SAFE}), kritik ar\i za (\code{FAULT}) eskalasyonu, acil \code{FAULT\_EVENT} \\
+0 & \code{DEOS\_PRIO\_EMERGENCY} & E-STOP (\code{SAFE}), kritik ar\i za (\code{FAULT}) eskalasyonu, acil \code{DTC (EVENT)} \\
 1 & \code{DEOS\_PRIO\_CRITICAL\_CONTROL} & Ger\c{c}ek zamanl\i\ hareket set-point ak\i \c{s}lar\i\ (\code{MOTION/*}) \\
 2 & \code{DEOS\_PRIO\_CONTROL} & Normal y\"onetim ve kontrol komutlar\i\ (\code{STATE}, \code{MODE}, \code{LIGHTING}, \code{SET\_PARK}) \\
 3 & \code{DEOS\_PRIO\_STATUS} & Telemetri yan\i tlar\i\ ve periyodik \code{STATUS} yay\i nlar\i \\
 4 & \code{DEOS\_PRIO\_SERVICE} & \code{PARAMETERS}, \code{CALIBRATION}, \code{SUBSCRIBE}/\code{UNSUBSCRIBE} i\c{s}lemleri \\
 5 & \code{DEOS\_PRIO\_NETWORK} & \code{HEARTBEAT}, \code{PING}, \code{NODE\_INFO} \\
-6 & \code{DEOS\_PRIO\_LOW} & Toplu ar\i za d\"ok\"um\"u (\code{FAULTS}) ve d\"u\c{s}\"uk \"oncelikli te\c{s}his \\
+6 & \code{DEOS\_PRIO\_LOW} & Toplu DTC d\"ok\"um\"u (\code{DTC}) ve d\"u\c{s}\"uk \"oncelikli te\c{s}his \\
 7 & \code{DEOS\_PRIO\_BACKGROUND} & Arka plan ve geli\c{s}tirme trafi\u{g}i \\
 \bottomrule
 \end{tabularx}
@@ -108,7 +108,7 @@ CAN-FD arbitrasyonunda d\"u\c{s}\"uk say\i sal de\u{g}erler \"onceliklidir. S\i 
 \tblhead \textbf{ID} & \textbf{Katman} & \textbf{Sembol} & \textbf{Komutlar (Desen A, Deliksiz)} \\
 \midrule
 \hex{00} & Platform & \code{DEOS\_SERVICE\_SYSTEM} & \code{01 STATE}, \code{02 MODE}, \code{03 NODE\_INFO}, \code{04 HEARTBEAT}, \code{05 PING}, \code{06 SUBSCRIBE}, \code{07 UNSUBSCRIBE} \\
-\hex{01} & Platform & \code{DEOS\_SERVICE\_DIAGNOSTIC} & \code{01 FAULTS}, \code{02 CLEAR\_FAULTS}, \code{03 NET\_STATS}, \code{04 FAULT\_EVENT} \\
+\hex{01} & Platform & \code{DEOS\_SERVICE\_DIAGNOSTIC} & \code{01 DTC} (\code{REQ/RESP/EVENT}), \code{02 CLEAR\_DTCS}, \code{03 NET\_STATS} \\
 \hex{02} & Platform & \code{DEOS\_SERVICE\_CALIBRATION} & \code{01 STATUS}, \code{02 START}, \code{03 ABORT}, \code{04 SAVE\_RESULT}, \code{05 CLEAR\_RESULT} \\
 \hex{03} & Platform & \code{DEOS\_SERVICE\_PARAMETERS} & \code{01 READ}, \code{02 WRITE}, \code{03 SAVE}, \code{04 RESTORE\_DEFAULTS} \\
 \hex{04} & Ara\c{c} & \code{DEOS\_SERVICE\_MOTION} & \code{01 CMD\_VEL}, \code{02 LINEAR\_VEL}, \code{03 ANGULAR\_VEL}, \code{04 STEERING\_ANGLE}, \code{05 BRAKE} \\
@@ -135,7 +135,7 @@ CAN-FD arbitrasyonunda d\"u\c{s}\"uk say\i sal de\u{g}erler \"onceliklidir. S\i 
 \hex{03} & \code{ACTIVE} & Aktif s\"ur\"u\c{s} (hareket izni a\c{c}\i k) & \hex{03} & \code{TEST} & Tezg\^ah / test modu \\
 \hex{04} & \code{CALIBRATING} & Kalibrasyon sekans\i\ aktif & \hex{FF} & \code{UNKNOWN} & Tan\i ms\i z mod \\
 \hex{05} & \code{SAFE} & Fiziksel E-STOP kilidi (operat\"or onay\i\ gerekir) & & & \\
-\hex{06} & \code{FAULT} & Kritik sistem/ECU ar\i zas\i\ (\code{CLEAR\_FAULTS} gerekir) & & & \\
+\hex{06} & \code{FAULT} & Kritik sistem/ECU ar\i zas\i\ (\code{CLEAR\_DTCS} gerekir) & & & \\
 \bottomrule
 \end{tabularx}
 \end{center}
@@ -159,7 +159,7 @@ int deos_register_handler(deos_message_class_t message_class, deos_service_id_t 
 \code{MAIN\_STM32} \"uzerindeki y\"onlendirici t\"um d\i \c{s} paketlerde iki g\"uvenlik katman\i\ uygular:
 \begin{enumerate}
     \item \textbf{Katman 1 (Anti-Spoofing):} Kaynak d\"u\u{g}\"um kimli\u{g}i geldi\u{g}i fiziksel hat ile e\c{s}le\c{s}melidir (\code{ROS\_BRIDGE} yaln\i z Ethernet, \code{GROUND\_CONTROL} yaln\i z LoRa, CAN ECU'lar yaln\i z CAN-FD; fiziksel \code{USB\_CDC} portuna geli\c{s}tirici istisnas\i\ tan\i n\i r).
-    \item \textbf{Katman 2 (RBAC/ACL):} \code{STATE=FAULT} her ge\c{c}erli d\"u\u{g}\"ume a\c{c}\i kt\i r (fail-safe); \code{STATE=SAFE} yaln\i z \code{OPERATOR} ve yap\i land\i r\i lm\i \c{s} E-STOP sahiplerine a\c{c}\i kt\i r; \code{MODE}, \code{CLEAR\_FAULTS}, \code{CALIBRATION} komutlar\i\ ve \code{PARAMETERS} yazma komutlar\i\ yaln\i zca \code{OPERATOR} rol\"une izinlidir.
+    \item \textbf{Katman 2 (RBAC/ACL):} \code{STATE=FAULT} her ge\c{c}erli d\"u\u{g}\"ume a\c{c}\i kt\i r (fail-safe); \code{STATE=SAFE} yaln\i z \code{OPERATOR} ve yap\i land\i r\i lm\i \c{s} E-STOP sahiplerine a\c{c}\i kt\i r; \code{MODE}, \code{CLEAR\_DTCS}, \code{CALIBRATION} komutlar\i\ ve \code{PARAMETERS} yazma komutlar\i\ yaln\i zca \code{OPERATOR} rol\"une izinlidir.
     \item \textbf{Split Horizon:} Hi\c{c}bir paket geldi\u{g}i fiziksel hatta geri y\"onlendirilmez; harici bir \code{GLOBAL\_BROADCAST} i\c{s}lenirken yerel handler'lar\i n ayn\i\ komutu tekrar broadcast etmesi engellenir.
 \end{enumerate}
 

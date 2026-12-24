@@ -46,9 +46,9 @@ LoRa adapt\"or\"u, standart 9+$N$ baytl{\i}k Evrensel DEOS v2.0 (\hex{20}) \c{c}
 
 \section{ACK, Retry ve AUX Ak{\i}\c{s} Kontrol\"u}
 \begin{enumerate}
-    \item \textbf{Donan{\i}msal AUX Bekleme:} LoRa mod\"ul\"un\"un TX tamponunu ta\c{s}{\i}rmamak i\c{c}in her g\"onderimden \"once mod\"ul\"un \code{AUX} pini \code{HIGH} (haz{\i}r) olana kadar beklenir. AUX haz{\i}r de\u{g}ilse \code{DEOS\_FAULT\_LORA\_AUX\_NOT\_READY} (\hex{0067}) \"uretilir.
+    \item \textbf{Donan{\i}msal AUX Bekleme:} LoRa mod\"ul\"un\"un TX tamponunu ta\c{s}{\i}rmamak i\c{c}in her g\"onderimden \"once mod\"ul\"un \code{AUX} pini \code{HIGH} (haz{\i}r) olana kadar beklenir. AUX haz{\i}r de\u{g}ilse \code{DEOS\_DTC\_LORA\_AUX\_NOT\_READY} (\hex{0067}) \"uretilir.
     \item \textbf{Anl{\i}k ACK Yan{\i}t{\i}:} \code{LORA\_FLAG\_ACK\_REQ} i\c{c}eren ge\c{c}erli bir \c{c}er\c{c}eve al{\i}nd{\i}\u{g}{\i}nda al{\i}c{\i}, mesaj{\i} DEOS Router'a teslim etmeden hemen \"once \code{[AA 55 02 02 <rx\_crc\_lo> <rx\_crc\_hi> <ack\_crc\_lo> <ack\_crc\_hi>]} yan{\i}t{\i}n{\i} d\"oner.
-    \item \textbf{Zaman A\c{s}{\i}m{\i} ve Tekrar:} G\"onderici 500--1000~ms i\c{c}inde e\c{s}le\c{s}en CRC'li ACK almazsa paketi en fazla 3 kez tekrar dener; ba\c{s}ar{\i}s{\i}zl{\i}kta \code{DEOS\_FAULT\_LORA\_ACK\_TIMEOUT} (\hex{0065}) kaydeder.
+    \item \textbf{Zaman A\c{s}{\i}m{\i} ve Tekrar:} G\"onderici 500--1000~ms i\c{c}inde e\c{s}le\c{s}en CRC'li ACK almazsa paketi en fazla 3 kez tekrar dener; ba\c{s}ar{\i}s{\i}zl{\i}kta \code{DEOS\_DTC\_LORA\_ACK\_TIMEOUT} (\hex{0065}) kaydeder.
     \item \textbf{S{\i}f{\i}r Gecikme (\textit{Zero-Latency RX}):} UART kesmesinden ring-buffer'a yaz{\i}lan veriler semaforla uyand{\i}r{\i}lan RX thread taraf{\i}ndan beklemesiz \c{c}\"oz\"ul\"ur; gereksiz sabit uyku (\code{k\_msleep}) kullan{\i}lmaz.
 \end{enumerate}
 

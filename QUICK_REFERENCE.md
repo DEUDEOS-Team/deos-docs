@@ -94,20 +94,20 @@ CAN-FD Veri Alanı: `[0: Version=0x20] [1: Seq] [2: Cmd] [3: Len (0..60)] [4..3+
 | `0x06` | `DEOS_CMD_SYSTEM_SUBSCRIBE` | `REQUEST` | `REQ`: 6 B `[u8 svc, u8 cmd, u16 period_ms (0xFFFF=ON_CHANGE), u16 timeout_ms]` → `RESP`: 5 B `[res, u8 svc, u8 cmd, u16 granted_period_ms]` |
 | `0x07` | `DEOS_CMD_SYSTEM_UNSUBSCRIBE` | `REQUEST` | `REQ`: 2 B `[u8 svc, u8 cmd]` → `RESP`: 1 B `[res]` |
 
-### `0x01` — `DEOS_SERVICE_DIAGNOSTIC` (Platform)
+### `0x01` — `DEOS_SERVICE_DIAGNOSTIC` (Platform — Birleşik DTC)
 | Cmd | Sembol | Sınıf | Payload |
 |---|---|---|---|
-| `0x01` | `DEOS_CMD_DIAG_FAULTS` | `REQUEST` | `REQ`: 0 B → `RESP` akışı (100 ms aralıklı 10 B kayıtlar + `fault_id=0x0000` EOF): `[u16 fault_id, u8 sev, u8 state, u16 count, u32 last_ms]` |
-| `0x02` | `DEOS_CMD_DIAG_CLEAR_FAULTS` | `COMMAND` | `CMD`: 0 B (tümü) veya 2 B `[u16 fault_id]` → `RESP`: `[res]` |
+| `0x01` | `DEOS_CMD_DIAG_DTC` | `REQUEST` | `REQ`: 0 B → **11 B `RESPONSE` akışı** (50 ms aralıklı + `dtc_id=0x0000` EOF): `[u8 res=0x00, u16 dtc_id, u8 sev, u8 state, u16 count, u32 last_ms]` (meşgulken 1 B `[0x05]`) |
+| `0x01` | `DEOS_CMD_DIAG_DTC` | `EVENT` | **10 B ham** (EOF & `result_code` yok): yeni DTC, durum geçişi (`INACTIVE↔ACTIVE↔LATCHED`) veya severity yükselmesinde `DEOS_VEHICLE_DTC_EVENT_TARGETS` hedeflerine otomatik unicast push |
+| `0x02` | `DEOS_CMD_DIAG_CLEAR_DTCS` | `COMMAND` | `CMD`: 0 B (tümü) veya 2 B `[u16 dtc_id LE]` (tekil) → `RESP`: `[res]` |
 | `0x03` | `DEOS_CMD_DIAG_NET_STATS` | `REQUEST` | `REQ`: 0 B (`0xFF`=tümü) veya 1 B `[u8 trp_id]` → `RESP`: `[res, 30 B]` (`u8 trp_id, u8 link_up, u32 tx_ok, tx_drop, rx_ok, rx_drop, crc_err, bus_err, u32 uptime_ms`) |
-| `0x04` | `DEOS_CMD_DIAG_FAULT_EVENT` | `EVENT` | 10 B (EOF yok) — yeni `ERROR`/`CRITICAL` arızada `DEOS_VEHICLE_FAULT_EVENT_TARGETS` hedeflerine otomatik tek paket |
 
-> **Global Fault ID Blokları (`deos_fault_id_t`):** `0x0001..00BF` Core/Transport/Supervisor · `0x0100+` Traction · `0x0200+` Steering · `0x0300+` Brake · `0x0400+` BMS · `0x0500+` BMS Gateway · `0x0600+` IMU · `0x0700+` Lighting · `0x0800+` Calibration.
+> **Global DTC ID Blokları (`deos_dtc_id_t`):** `0x0001..00BF` Core/Transport/Supervisor · `0x0100+` Traction · `0x0200+` Steering · `0x0300+` Brake · `0x0400+` BMS · `0x0500+` BMS Gateway · `0x0600+` IMU · `0x0700+` Lighting · `0x0800+` Calibration. Severity: `INFO=1, WARNING=2, ERROR=3, CRITICAL=4`. State: `INACTIVE=0, ACTIVE=1, LATCHED=2`.
 
 ### `0x02` — `DEOS_SERVICE_CALIBRATION` (Platform)
 | Cmd | Sembol | Sınıf | Payload |
 |---|---|---|---|
-| `0x01` | `DEOS_CMD_CAL_STATUS` | `REQUEST` / `STATUS` | 8 B: `[u8 cal_state, u8 routine_id, u8 progress_pct, u8 step_id, u16 last_fault_id, u16 valid_mask]` |
+| `0x01` | `DEOS_CMD_CAL_STATUS` | `REQUEST` / `STATUS` | 8 B: `[u8 cal_state, u8 routine_id, u8 progress_pct, u8 step_id, u16 last_dtc_id, u16 valid_mask]` |
 | `0x02` | `DEOS_CMD_CAL_START` | `COMMAND` | 8 B: `[u8 routine_id, u8 flags (b0:AUTO_SAVE, b1:DRY_RUN), u16 timeout_s, i32 arg0]` → `RESP [res]` |
 | `0x03` | `DEOS_CMD_CAL_ABORT` | `COMMAND` | 0 B → `RESP [res]` |
 | `0x04` | `DEOS_CMD_CAL_SAVE_RESULT` | `COMMAND` | 1 B `[u8 routine_id]` → `RESP [res]` |

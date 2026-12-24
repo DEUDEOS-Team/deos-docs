@@ -66,7 +66,7 @@ Evrensel 9+N baytl{\i}k DEOS \c{c}er\c{c}evesinin y\"onlendirme ve \"oncelik ala
 \section{DLC Yuvarlama, Padding ve Acil TX Kuyru\u{g}u}
 \begin{itemize}
     \item \textbf{DLC Yuvarlama:} CAN-FD 8 bayttan sonra yaln{\i}zca \code{12, 16, 20, 24, 32, 48, 64} bayt destekler. Toplam semantik uzunluk $(4 + N)$ bir \"ust ge\c{c}erli CAN-FD DLC'sine yuvarlan{\i}r; artan padding baytlar{\i} \hex{00} ile doldurulur. Al{\i}c{\i} yaln{\i}zca Byte 3 (\code{Length}) kadar bayt{\i} i\c{s}ler.
-    \item \textbf{Acil Kuyruk \.{I}zolasyonu:} \code{lib/deos\_transport\_can} iki ayr{\i} TX kuyru\u{g}u i\c{s}letir: \code{DEOS\_PRIO\_EMERGENCY} (0) i\c{c}in \"ozel y\"uksek \"oncelikli kuyruk ve di\u{g}er t\"um trafik i\c{c}in standart kuyruk. Standart kuyruk dolsa dahi E-STOP / \code{SAFE} / \code{FAULT} paketleri blo\u{g}a tak{\i}lmaz; acil kuyruk dolarsa en eski acil paket tahliye edilir ve \code{DEOS\_FAULT\_CAN\_EMERG\_TX\_QUEUE\_FULL} (\hex{0048}) \"uretilir.
+    \item \textbf{Acil Kuyruk \.{I}zolasyonu:} \code{lib/deos\_transport\_can} iki ayr{\i} TX kuyru\u{g}u i\c{s}letir: \code{DEOS\_PRIO\_EMERGENCY} (0) i\c{c}in \"ozel y\"uksek \"oncelikli kuyruk ve di\u{g}er t\"um trafik i\c{c}in standart kuyruk. Standart kuyruk dolsa dahi E-STOP / \code{SAFE} / \code{FAULT} paketleri blo\u{g}a tak{\i}lmaz; acil kuyruk dolarsa en eski acil paket tahliye edilir ve \code{DEOS\_DTC\_CAN\_EMERG\_TX\_QUEUE\_FULL} (\hex{0048}) \"uretilir.
     \item \textbf{Donan{\i}msal RX Filtreleme:} Her STM32 FDCAN d\"u\u{g}\"um\"u yaln{\i}zca kendi mant{\i}ksal Node ID'sini (Gateway i\c{c}in t\"um bar{\i}nd{\i}r{\i}lan ID'ler), \code{CAN\_BROADCAST} (\hex{FE}) ve \code{GLOBAL\_BROADCAST} (\hex{FF}) hedeflerini kabul eden donan{\i}msal maske filtreleri kurar.
 \end{itemize}
 

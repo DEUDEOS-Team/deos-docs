@@ -98,7 +98,7 @@
 
 \section{G\"uvenlik, Eri\c{s}im Kontrol\"u ve Zaman A\c{s}{\i}m{\i}}
 \begin{itemize}
-    \item \textbf{Mod Kap{\i}s{\i} (AccessPolicy):} \code{DEOS\_NODE\_ROS\_BRIDGE} (\hex{03}) kaynakl{\i} \code{MOTION} paketleri yaln{\i}zca ara\c{c} \code{DEOS\_MODE\_AUTONOMOUS} (\hex{01}) ve \code{DEOS\_STATE\_ACTIVE} (\hex{03}) durumundayken CAN-FD hatt{\i}na aktar{\i}l{\i}r. \code{MANUAL} modda gelen \code{ROS\_BRIDGE} hareket paketleri \code{MAIN\_STM32} taraf{\i}ndan reddedilir (\code{DEOS\_FAULT\_AUTONOMY\_CMD\_IN\_MANUAL}, \hex{00B6}).
+    \item \textbf{Mod Kap{\i}s{\i} (AccessPolicy):} \code{DEOS\_NODE\_ROS\_BRIDGE} (\hex{03}) kaynakl{\i} \code{MOTION} paketleri yaln{\i}zca ara\c{c} \code{DEOS\_MODE\_AUTONOMOUS} (\hex{01}) ve \code{DEOS\_STATE\_ACTIVE} (\hex{03}) durumundayken CAN-FD hatt{\i}na aktar{\i}l{\i}r. \code{MANUAL} modda gelen \code{ROS\_BRIDGE} hareket paketleri \code{MAIN\_STM32} taraf{\i}ndan reddedilir (\code{DEOS\_DTC\_AUTONOMY\_CMD\_IN\_MANUAL}, \hex{00B6}).
     \item \textbf{Fail-Safe Zaman A\c{s}{\i}m{\i}:} \code{ACTIVE} durumdaki her akt\"uat\"or ECU kendi \code{CMD\_TIMEOUT\_MS} s\"uresi i\c{c}inde ge\c{c}erli bir \code{MOTION} setpoint paketi almazsa g\"uvenli duru\c{s}a ge\c{c}er ve ilgili zaman a\c{s}{\i}m{\i} ar{\i}zas{\i}n{\i} (\hex{0100}, \hex{0203}, \hex{0300}) y\"ukseltir.
 \end{itemize}
 

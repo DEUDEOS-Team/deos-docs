@@ -41,7 +41,7 @@ $9 + N$ & \code{dst, src, prio, ver(0x20), class, svc, cmd, seq, len} & Little-E
 
 \begin{itemize}
     \item Toplam datagram uzunlu\u{g}u \code{Length + 1} baytt{\i}r ($10 \le \text{datagram\_len} \le 70$).
-    \item \code{rx\_len < 9} veya \code{received != rx\_len + 1} ko\c{s}ulunu sa\u{g}lamayan datagramlar \code{DEOS\_FAULT\_ETH\_FRAME\_DECODE\_ERR} (\hex{0086}) ile reddedilir.
+    \item \code{rx\_len < 9} veya \code{received != rx\_len + 1} ko\c{s}ulunu sa\u{g}lamayan datagramlar \code{DEOS\_DTC\_ETH\_FRAME\_DECODE\_ERR} (\hex{0086}) ile reddedilir.
     \item Katman-1 anti-spoofing do\u{g}rulamas{\i}ndan (\code{source == DEOS\_NODE\_ROS\_BRIDGE}) ge\c{c}en her ge\c{c}erli datagram, komut i\c{c}eri\u{g}inden ba\u{g}{\i}ms{\i}z olarak \code{AutonomyLinkMonitor} canl{\i}l{\i}k zaman damgas{\i}n{\i} tazeler.
 \end{itemize}
 

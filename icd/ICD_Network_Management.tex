@@ -62,7 +62,7 @@ Sistemdeki t\"um birincil ve hosted d\"u\u{g}\"umler unicast \code{REQUEST / SYS
 \begin{enumerate}
     \item \textbf{DISCOVERING:} Her $500\text{ ms}$'de kademeli \code{REQUEST / SYSTEM / STATE} g\"onderir. ECU \code{STANDBY} bildirdi\u{g}inde \code{SUBSCRIBE(HEARTBEAT)} a\c{c}ar (akt\"uat\"orler $200\text{ ms}$, BMS $450\text{ ms}$).
     \item \textbf{SUBSCRIBED:} Akt\"uat\"orler $650\text{ ms}$, BMS $1400\text{ ms}$ i\c{c}inde \code{STATUS/HEARTBEAT} g\"ondermezse 2. a\c{s}amaya ge\c{c}ilir.
-    \item \textbf{RECOVERING:} $500\text{--}600\text{ ms}$ kurtarma penceresinde $150\text{ ms}$ aral\i kla aktif \code{STATE} yoklamas\i\ yap\i l\i r; kurtulamazsa \code{DEOS\_FAULT\_ECU\_TIMEOUT\_*} (\code{CRITICAL}) y\"ukseltilerek ara\c{c} \code{FAULT} durumuna al\i n\i r.
+    \item \textbf{RECOVERING:} $500\text{--}600\text{ ms}$ kurtarma penceresinde $150\text{ ms}$ aral\i kla aktif \code{STATE} yoklamas\i\ yap\i l\i r; kurtulamazsa \code{DEOS\_DTC\_ECU\_TIMEOUT\_*} (\code{CRITICAL}) y\"ukseltilerek ara\c{c} \code{FAULT} durumuna al\i n\i r.
 \end{enumerate}
 
 \section{Hat Bazl\i\ A\u{g} \.{I}statistikleri (\code{DIAGNOSTIC / NET\_STATS} -- \hex{01} / \hex{03})}
