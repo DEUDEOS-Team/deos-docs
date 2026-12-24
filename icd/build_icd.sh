@@ -29,6 +29,7 @@ TEX_FILES=(
     "ICD_BMS.tex"
     "ICD_IMU.tex"
     "ICD_Lighting.tex"
+    "ICD_OTA_Bootloader.tex"
 )
 
 SUCCESS_COUNT=0

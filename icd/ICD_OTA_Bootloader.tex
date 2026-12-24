@@ -1,0 +1,104 @@
+\documentclass[a4paper,10pt]{article}
+\input{deos_icd_style.tex}
+
+\begin{document}
+\deosdocsetup{DOC-ICD-SRV-OTA-016}{DEOS OTA Bootloader Service ICD}{Firmware G\"uncelleme Servisi (\hex{0B}) --- Zephyr MCUboot, Dual-Bank Slot1, CRC-16 + SHA-256 ve Rollback}
+
+\section{Mimari ve Genel Kurallar}
+\code{DEOS\_SERVICE\_OTA} (\hex{0B}), DEOS Protokol v2.0 (\hex{20}) \"uzerinde t\"um fiziksel STM32 d\"u\u{g}\"umlerinin (\code{MAIN\_STM32}, \code{TRACTION}, \code{STEERING}, \code{BRAKE}, \code{BMS\_GATEWAY}) evrensel DEOS \c{c}er\c{c}eveleriyle g\"uvenli bi\c{c}imde g\"uncellenmesini sa\u{g}lar.
+\begin{itemize}
+    \item \textbf{Desen A ve Unicast Zorunlulu\u{g}u:} T\"um OTA komutlar{\i} yaln{\i}z tekil (\textit{unicast}) hedefe g\"onderilir; broadcast (\hex{FE}/\hex{FF}) istekler yoksay{\i}l{\i}r.
+    \item \textbf{Fiziksel MCU Kural{\i}:} Yaln{\i}zca birincil fiziksel MCU d\"u\u{g}\"umleri (\code{cfg->node\_id}) OTA kabul eder. Bar{\i}nd{\i}r{\i}lan sanal d\"u\u{g}\"umler (\code{IMU}, \code{BMS\_MAIN}, \code{BMS\_AUX}) \code{UNSUPPORTED} d\"oner; ilgili ana MCU g\"uncellendi\u{g}inde g\"uncellenmi\c{s} olur.
+    \item \textbf{Oturum Zaman A\c{s}{\i}m{\i} Yok:} Manuel/ad{\i}m-ad{\i}m aray\"uz kullan{\i}m{\i} i\c{c}in OTA oturumu hareketsizlik nedeniyle kendili\u{g}inden kapanmaz; oturum \code{OTA\_FINISH + OTA\_REBOOT}, \code{OTA\_ABORT} veya reset ile sonlan{\i}r.
+    \item \textbf{MCUboot ve \code{slot1} Koruma:} T\"um flash silme/yazma i\c{s}lemleri \code{deos\_ota\_wq} arka plan i\c{s} kuyru\u{g}unda yap{\i}l{\i}r; \code{can\_rx} ve IWDG d\"ong\"us\"u asla bloklanmaz. NVS (\code{storage\_partition}) de\u{g}i\c{s}meden korunur.
+\end{itemize}
+
+\section{Komut Kay{\i}t Defteri (\code{DEOS\_SERVICE\_OTA = 0x0B})}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c l c c Y}
+\toprule
+\tblhead \textbf{Cmd} & \textbf{Sembol} & \textbf{S{\i}n{\i}f} & \textbf{Payload} & \textbf{A\c{c}{\i}klama} \\
+\midrule
+\hex{01} & \code{DEOS\_CMD\_OTA\_STATUS}  & \code{REQUEST} & 0 B $\rightarrow$ 16 B & Durum, hata kodu, bayraklar, \code{hw\_type}, yaz{\i}lan/beklenen bayt, aktif s\"ur\"um, oturum sahibi. \\
+\hex{02} & \code{DEOS\_CMD\_OTA\_BEGIN}   & \code{COMMAND} & 12 B $\rightarrow$ 11 B & \"On ko\c{s}ul do\u{g}rulama ve \code{slot1} haz{\i}rl{\i}\u{g}{\i} (\code{max\_chunk=52}, \code{window=1}). \\
+\hex{03} & \code{DEOS\_CMD\_OTA\_DATA}    & \code{COMMAND} & 6+N B $\rightarrow$ 4 B & $1 \le N \le 52$ B par\c{c}a + \code{offset} + CRC-16; \code{next\_expected\_offset} d\"oner. \\
+\hex{04} & \code{DEOS\_CMD\_OTA\_FINISH}  & \code{COMMAND} & 32 B $\rightarrow$ 4 B & Flash flush + geri okumal{\i} SHA-256 + MCUboot ba\c{s}l{\i}k + \code{boot\_request\_upgrade}. \\
+\hex{05} & \code{DEOS\_CMD\_OTA\_REBOOT}  & \code{COMMAND} & 2 B $\rightarrow$ 0 B & Yan{\i}t sonras{\i} \code{delay\_ms} (0 $\rightarrow$ 300 ms, 100--5000 ms) bekleyip so\u{g}uk reset. \\
+\hex{06} & \code{DEOS\_CMD\_OTA\_CONFIRM} & \code{COMMAND} & 0 B $\rightarrow$ 1 B & \code{boot\_write\_img\_confirmed()} --- test imaj{\i}n{\i} kal{\i}c{\i} onaylar. \\
+\hex{07} & \code{DEOS\_CMD\_OTA\_ABORT}   & \code{COMMAND} & 0 B $\rightarrow$ 0 B & Aktif oturumu iptal eder ve \code{IDLE} durumuna d\"oner. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Tel-Seviyesi Payload Yap{\i}lar{\i} (Little-Endian)}
+
+\subsection{\hex{01} --- \code{deos\_ota\_status\_payload} (16 Byte, \code{result\_code} sonras{\i})}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c c c Y}
+\toprule
+\tblhead \textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{Alan ve A\c{c}{\i}klama} \\
+\midrule
+0  & 1 B & \code{uint8\_t}  & \code{ota\_state} (0:\code{IDLE}, 1:\code{ERASING}, 2:\code{RECEIVING}, 3:\code{VERIFYING}, 4:\code{READY\_TO\_REBOOT}, 5:\code{ERROR}) \\
+1  & 1 B & \code{uint8\_t}  & \code{last\_error} (0:\code{NONE} .. 10:\code{ABORTED}) \\
+2  & 1 B & \code{uint8\_t}  & \code{flags}: \code{b0=CONFIRMED}, \code{b1=UPGRADE\_PENDING}, \code{b2=ENABLED} \\
+3  & 1 B & \code{uint8\_t}  & \code{hw\_type} (\code{0x01=STM32H5}, \code{0x02=STM32F4}) \\
+4  & 4 B & \code{uint32\_t} & \code{bytes\_written} \\
+8  & 4 B & \code{uint32\_t} & \code{expected\_size} \\
+12 & 3 B & \code{uint8\_t[3]} & \code{fw\_major}, \code{fw\_minor}, \code{fw\_patch} \\
+15 & 1 B & \code{uint8\_t}  & \code{active\_session\_src} (\hex{00} = oturum yok) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{\hex{02} --- \code{deos\_ota\_begin\_payload} (12 B) ve Yan{\i}t (11 B)}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c c c Y}
+\toprule
+\tblhead \textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{Alan ve A\c{c}{\i}klama} \\
+\midrule
+0 & 4 B & \code{uint32\_t} & \code{image\_size} --- Tam imzal{\i} binary boyutu ($1..\text{slot1}$). \\
+4 & 1 B & \code{uint8\_t}  & \code{target\_node\_id} --- Yerel \code{node\_id} ile birebir e\c{s}le\c{s}meli. \\
+5 & 1 B & \code{uint8\_t}  & \code{expected\_hw\_type} --- Yerel \code{hw\_type} ile birebir e\c{s}le\c{s}meli. \\
+6 & 3 B & \code{uint8\_t[3]} & \code{fw\_major}, \code{fw\_minor}, \code{fw\_patch} \\
+9 & 1 B & \code{uint8\_t}  & \code{flags}: \code{b0=0} (\code{TEST} / rollback g\"uvenli), \code{b0=1} (\code{PERMANENT}) \\
+10 & 2 B & \code{uint16\_t} & \code{reserved} (\hex{0000}) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+Ba\c{s}ar{\i}l{\i} yan{\i}t (11 B): \code{max\_chunk\_size} (u16, 52), \code{window\_size} (u8, 1), \code{resume\_offset} (u32, 0), \code{slot\_capacity} (u32, 983040).
+
+\subsection{\hex{03} --- \code{OTA\_DATA} Ba\c{s}l{\i}\u{g}{\i} (6 B + 1..52 B veri = maks. 58 B)}
+\begin{itemize}
+    \item \code{offset} (u32 LE, 0..3) + \code{chunk\_crc16} (u16 LE, 4..5) + \code{data[1..52]}.
+    \item \textbf{CRC-16/CCITT-FALSE:} \code{crc16\_itu\_t(0xFFFF, offset\_le[4] || data[N])}.
+    \item \textbf{\.Idempotans:} Kay{\i}p ACK nedeniyle \code{offset + N <= bytes\_written} olan tekrar paket flash'a yeniden yaz{\i}lmadan \code{SUCCESS} + mevcut \code{bytes\_written} d\"oner.
+\end{itemize}
+
+\subsection{\hex{04} / \hex{05} / \hex{06} / \hex{07} --- Biti\c{s}, Reset, Onay ve \.Iptal}
+\begin{itemize}
+    \item \code{OTA\_FINISH} (32 B SHA-256): Flash flush, \code{flash\_img\_check()} ile geri okumal{\i} SHA-256, \code{boot\_read\_bank\_header()} (\code{mcuboot\_version == 1}) ve \code{boot\_request\_upgrade()} uygulan{\i}r; ba\c{s}ar{\i}da \code{bytes\_written} (u32) d\"oner.
+    \item \code{OTA\_REBOOT} (2 B \code{delay\_ms}): Yan{\i}t g\"onderildikten sonra so\u{g}uk reset at{\i}l{\i}r.
+    \item \code{OTA\_CONFIRM} (0 B): \code{boot\_write\_img\_confirmed()} \c{c}a\u{g}r{\i}l{\i}r; 1 B \code{confirmed} (1) d\"oner.
+    \item \code{OTA\_ABORT} (0 B): Zamanlanm{\i}\c{s} reset iptal edilir, oturum \code{IDLE} durumuna d\"oner.
+\end{itemize}
+
+\section{DTC Kodlar{\i} (\hex{0900}--\hex{0905})}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c l c Y}
+\toprule
+\tblhead \textbf{DTC ID} & \textbf{Sembol} & \textbf{Seviye} & \textbf{Tetiklenme Ko\c{s}ulu} \\
+\midrule
+\hex{0900} & \code{DEOS\_DTC\_OTA\_SESSION\_REJECTED}  & \code{WARNING} & \"On ko\c{s}ul, durum, mod, hedef veya boyut reddi. \\
+\hex{0901} & \code{DEOS\_DTC\_OTA\_CHUNK\_CRC\_ERR}     & \code{WARNING} & \code{OTA\_DATA} CRC-16 uyu\c{s}mazl{\i}\u{g}{\i}. \\
+\hex{0902} & \code{DEOS\_DTC\_OTA\_FLASH\_WRITE\_ERR}   & \code{ERROR}   & \code{slot1} silme/yazma veya confirm flash hatas{\i}. \\
+\hex{0903} & \code{DEOS\_DTC\_OTA\_INTEGRITY\_FAILED}  & \code{ERROR}   & SHA-256 veya MCUboot ba\c{s}l{\i}k do\u{g}rulama hatas{\i}. \\
+\hex{0904} & \code{DEOS\_DTC\_OTA\_BAD\_OFFSET}        & \code{WARNING} & S{\i}ras{\i}z/eksik \code{OTA\_DATA} ofseti. \\
+\hex{0905} & \code{DEOS\_DTC\_OTA\_ROLLBACK\_DETECTED} & \code{WARNING} & Onaylanmayan imajdan eski s\"ur\"ume geri d\"on\"u\c{s}. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\end{document}

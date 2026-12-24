@@ -1,0 +1,200 @@
+\documentclass[a4paper,11pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{amsmath}
+\usepackage{ragged2e}
+\usepackage[hidelinks]{hyperref}
+
+\geometry{a4paper, top=1.9cm, bottom=1.9cm, left=1.9cm, right=1.9cm}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\renewcommand{\arraystretch}{1.24}
+
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+
+\title{\textbf{DEOS Core OTA Bootloader Mimari ve Kullanım Raporu}\\
+\large Zephyr MCUboot, Dual-Bank STM32H563ZI, Universal DEOS v2.0 (\texttt{0x0B}) ve Çoklu Taşıyıcı Güncelleme Rehberi}
+\author{\textbf{Emir Arkalı} (\href{mailto:emirarkali07@gmail.com}{emirarkali07@gmail.com})\\DEOS -- Dokuz Eylül Otonom Sistemler}
+\date{25 Aralık 2026}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{p{3.0cm}p{4.8cm} p{3.0cm}X}
+\toprule
+\textbf{Doküman Tipi:} & Mimari ve Operasyon Raporu & \textbf{Doküman Kodu:} & \texttt{DOC-REP-OTA-001} \\
+\textbf{Sürüm:} & Sürüm 1.0 & \textbf{Protokol:} & DEOS v2.0 (\texttt{0x20}), Servis \texttt{0x0B} \\
+\textbf{Bootloader:} & Zephyr MCUboot (\texttt{SWAP\_USING\_MOVE}) & \textbf{İmza / Bütünlük:} & ECDSA-P256 + SHA-256 + Chunk CRC-16 \\
+\textbf{Durum:} & Uygulandı (\texttt{feat/ota-bootloader}) & \textbf{Kapsam:} & Main, Traction, Steering, BMS GW, Web UI, CLI \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{OTA Nedir ve Neden Bu Mimari Seçildi?}
+\textbf{OTA (Over-The-Air)}, bir gömülü kontrol ünitesine (ECU) ST-Link veya JTAG kablosu takmadan, mevcut haberleşme ağı üzerinden uzaktan firmware yükleme yöntemidir. DEOS mimarisinde bu işlem tek bir taşıyıcıya bağlı değildir: \textbf{Raspberry Pi (Ethernet UDP)}, \textbf{Main Node User USB CDC}, \textbf{CAN-FD Diagnos/Bridge USB (\texttt{diagnosis\_active\_node})} veya \textbf{LoRa / Yer Kontrol İstasyonu} üzerinden aynı \textbf{Universal DEOS v2.0 (\texttt{0x20})} paketleriyle herhangi bir STM32 düğümüne firmware gönderilebilir.
+
+Sistemin merkezinde Zephyr'in yerleşik \textbf{MCUboot} önyükleyicisi ve \texttt{lib/deos\_core/src/deos\_ota.c} motoru yer alır. Yeni yazılım hiçbir zaman çalışan uygulamanın üzerine doğrudan yazılmaz; ayrı bir Flash bankasına (\texttt{slot1}) indirilir, bütünlüğü doğrulanır ve soğuk reset sonrasında MCUboot tarafından güvenli şekilde devreye alınır. Yeni sürüm onaylanmazsa MCUboot otomatik olarak eski sağlam sürüme (\textbf{rollback}) döner.
+
+\section{STM32H563ZI Dual-Bank Flash Haritası ve NVS Koruma}
+\texttt{nucleo\_h563zi} devicetree tanımı (\texttt{nucleo\_h563zi-common.dtsi}) MCUboot için hazır dual-bank yerleşimine sahiptir:
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{l c c c Y}
+\toprule
+\textbf{Bölüm (Partition)} & \textbf{Başlangıç} & \textbf{Boyut} & \textbf{Bank} & \textbf{Görev} \\
+\midrule
+\texttt{boot\_partition}    & \texttt{0x00000000} & 64 KB  & Bank 1 & Zephyr MCUboot (imza kontrolü, swap ve rollback) \\
+\texttt{slot0\_partition}   & \texttt{0x00010000} & 960 KB & Bank 1 & Aktif çalışan uygulama (\texttt{zephyr,code-partition}) \\
+\texttt{slot1\_partition}   & \texttt{0x00100000} & 960 KB & Bank 2 & OTA indirme/doğrulama alanı (staging slot) \\
+\texttt{storage\_partition} & \texttt{0x001F0000} & 64 KB  & Bank 2 & DEOS NVS (kalibrasyon ve direksiyon/çekiş parametreleri \textbf{silinmez}) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{itemize}
+    \item \textbf{Dual-Bank RWW:} \texttt{slot0} Bank 1'de, \texttt{slot1} Bank 2'de bulunduğu için Bank 2'ye 8 KB sektör silme/yazma yapılırken Bank 1'deki uygulama kodu kesintisiz çalışır.
+    \item \textbf{IWDG Güvenliği:} Flash silme/yazma işlemleri \texttt{can\_rx} veya \texttt{main()} döngüsünde değil, ayrı düşük öncelikli \texttt{deos\_ota\_wq} (\texttt{k\_work\_q}) thread'inde yürütülür. Böylece 500 ms STM32 donanım watchdog'u beslenmeye devam eder.
+    \item \textbf{İlk Kurulum Notu:} Her karta MCUboot (\texttt{0x00000000}) ve ilk imzalı uygulama (\texttt{0x00010000}) \textbf{yalnızca bir kez} ST-Link ile (\texttt{west build --sysbuild} + \texttt{west flash}) yüklenir. Sonraki tüm güncellemeler ağ üzerinden yapılır.
+    \item \textbf{Swap Modu:} Ayrı \texttt{scratch} bölümü olmadığından MCUboot \texttt{CONFIG\_BOOT\_SWAP\_USING\_MOVE=y} kullanır (960 KB / 8 KB = 120 sektör).
+\end{itemize}
+
+\section{Durum (State), Mod (Mode) ve Yetki Matrisleri}
+
+\subsection{Hangi Araç Modunda (\texttt{DEOS\_MODE\_*}) Güncelleme Yapılabilir?}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{l c c Y}
+\toprule
+\textbf{Mod} & \textbf{OTA Yazma / Reboot} & \textbf{OTA\_STATUS / CONFIRM} & \textbf{Açıklama} \\
+\midrule
+\texttt{MANUAL} (\texttt{0x00})     & \textbf{YASAK} & İzinli (disarmed) & Sürüş güvenliği için \texttt{BEGIN/DATA/FINISH/REBOOT/ABORT} router'da engellenir. Reboot sonrası \texttt{CONFIRM} çalışır. \\
+\texttt{AUTONOMOUS} (\texttt{0x01}) & \textbf{YASAK} & İzinli (disarmed) & Otonom sürüş sırasında firmware güncellemesi kesinlikle yasaktır. \\
+\texttt{SERVICE} (\texttt{0x02})    & \textbf{İZİNLİ} & \textbf{İZİNLİ} & \textbf{Tek geçerli güncelleme modudur.} \texttt{NodeSupervisor} ECU reboot sessizliğini \texttt{CRITICAL FAULT} yerine \texttt{WARNING + re-probe} olarak ele alır. \\
+\texttt{TEST} (\texttt{0x03})       & \textbf{YASAK} & İzinli (disarmed) & Bench test modunda sürüş/kalibrasyon mümkündür; OTA için \texttt{SERVICE} moduna geçilmelidir. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{\texttt{DEOS\_MODE\_SERVICE} Moduna Kimler Geçirebilir?}
+\begin{itemize}
+    \item \textbf{\texttt{OPERATOR}} (\texttt{GROUND\_CONTROL 0x02}, \texttt{DIAG\_TOOL 0xF0}, \texttt{USB\_CDC}) --- Her mod arasında geçiş yapabilir.
+    \item \textbf{\texttt{AUTONOMY}} (\texttt{ROS\_BRIDGE 0x03} / Raspberry Pi) --- Araç disarmed (\texttt{STANDBY}/\texttt{SAFE}/\texttt{FAULT}) durumdayken \textbf{\texttt{DEOS\_MODE\_SERVICE} moduna geçirebilir} ve bakım bitince \textbf{\texttt{SERVICE $\rightarrow$ MANUAL}} dönüşü yapabilir (\texttt{AUTONOMOUS}/\texttt{TEST} modlarına geçiş hâlâ yalnız \texttt{OPERATOR} yetkisindedir).
+\end{itemize}
+
+\subsection{Hangi Düğüm Durumunda (\texttt{DEOS\_STATE\_*}) Güncelleme Yapılabilir?}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{l c Y}
+\toprule
+\textbf{Düğüm / Araç State'i} & \textbf{OTA İzni} & \textbf{Gerekçe / Davranış} \\
+\midrule
+\texttt{INIT} (\texttt{0x00})        & \textbf{YASAK} & Düğüm henüz donanım/NVS başlangıç testini tamamlamamıştır. \\
+\texttt{STANDBY} (\texttt{0x01})     & \textbf{İZİNLİ} & Aktüatörler kapalıdır; ideal normal güncelleme durumudur. \\
+\texttt{READY} (\texttt{0x02})       & \textbf{YASAK} & Araç sürüşe hazırlanmıştır; \texttt{DEOS\_RESULT\_NOT\_ALLOWED} döner. \\
+\texttt{ACTIVE} (\texttt{0x03})      & \textbf{YASAK} & Hareket/aktüatör çıkışı aktif olabilir; kesinlikle engellenir. \\
+\texttt{CALIBRATING} (\texttt{0x04}) & \textbf{YASAK} & Kalibrasyon sürerken flash ve sensör çakışması önlenir. \\
+\texttt{SAFE} (\texttt{0x05})        & \textbf{İZİNLİ} & E-STOP basılı, aktüatörler güvenli kesik durumdadır; acil bakım/güncelleme yapılabilir. \\
+\texttt{FAULT} (\texttt{0x06})       & \textbf{İZİNLİ} & Arızalı/kilitlenmiş bir ECU'yu sahada kurtarma yamasıyla güncellemek için özellikle izin verilir. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\textit{Not:} Aktif bir OTA oturumu başladıktan sonra (\texttt{ERASING}, \texttt{RECEIVING}, \texttt{VERIFYING}, \texttt{READY\_TO\_REBOOT}) \texttt{deos\_state.c}, düğümün \texttt{READY}, \texttt{ACTIVE} veya \texttt{CALIBRATING} durumuna geçmesini \texttt{-EBUSY} ile kilitler. Acil \texttt{SAFE}/\texttt{FAULT} geçişleri her zaman açıktır.
+
+\section{Hangi Düğümler Güncellenebilir? (Node Matrisi)}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{l c c Y}
+\toprule
+\textbf{Düğüm} & \textbf{ID} & \textbf{Doğrudan OTA?} & \textbf{Nasıl Güncellenir?} \\
+\midrule
+\texttt{MAIN\_STM32}  & \texttt{0x01} & \textbf{Evet} & Birincil fiziksel MCU (\texttt{apps/main\_node}). Güncellendiğinde barındırdığı \texttt{IMU} yazılımı da güncellenir. \\
+\texttt{TRACTION}     & \texttt{0x10} & \textbf{Evet} & Birincil fiziksel MCU (\texttt{apps/traction}). \\
+\texttt{STEERING}     & \texttt{0x11} & \textbf{Evet} & Birincil fiziksel MCU (\texttt{apps/steering}); motor çıkışı guard callback ile kesilir. \\
+\texttt{BRAKE}        & \texttt{0x12} & \textbf{Evet (hazır)} & Uygulama \texttt{sysbuild} + \texttt{CONFIG\_DEOS\_OTA=y} ile açıldığında aynı protokolü kullanır. \\
+\texttt{BMS\_GATEWAY} & \texttt{0x22} & \textbf{Evet} & Birincil fiziksel MCU (\texttt{apps/bms\_gateway}). \texttt{BMS\_MAIN}/\texttt{BMS\_AUX} yazılımları da bu güncellemeye dahildir. \\
+\texttt{IMU}          & \texttt{0x13} & Hayır (sanal) & \texttt{MAIN\_STM32} üzerinde barındırılır; \texttt{0x13}'e OTA komutu \texttt{UNSUPPORTED} döner. \\
+\texttt{BMS\_MAIN} / \texttt{AUX} & \texttt{0x20}/\texttt{0x21} & Hayır (sanal) & \texttt{BMS\_GATEWAY} üzerinde barındırılır; \texttt{0x22} güncellenmelidir. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Desteklenen Taşıyıcılar (Raspberry Pi Şart Değil)}
+Tüm komutlar Universal DEOS v2.0 çerçevesi (\texttt{DEOS\_MAX\_PAYLOAD\_LEN = 60 B}, \texttt{OTA\_DATA} maks. \texttt{52 B} veri + \texttt{6 B} başlık = \texttt{58 B}) içinde taşındığı için herhangi bir taşıyıcıdan çalışır:
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{l c c Y}
+\toprule
+\textbf{Giriş Hattı} & \textbf{Kaynak Rol} & \textbf{Tahmini Süre (150 KB)} & \textbf{Kullanım Senaryosu} \\
+\midrule
+Raspberry Pi Ethernet UDP (\texttt{:5001}) & \texttt{ROS\_BRIDGE (0x03)} & $\sim$6--9 sn & Araç içi otonom bilgisayardan toplu/otomatik güncelleme (\texttt{deos\_ota\_flash.py --transport udp}). \\
+\texttt{MAIN\_STM32} User USB CDC & \texttt{DIAG\_TOOL (0xF0)} & $\sim$8--15 sn & Dizüstü bilgisayar + Web UI (\texttt{tools/can\_diagnostics\_web}) ile doğrudan USB bağlantısı. \\
+\texttt{diagnosis\_active\_node} USB & \texttt{DIAG\_TOOL (0xF0)} & $\sim$8--15 sn & Doğrudan CAN-FD hattına bağlı test/servis kartıyla güncelleme. \\
+LoRa / Yer Kontrol (\texttt{UART\_LORA}) & \texttt{GROUND\_CONTROL (0x02)} & Birkaç dakika & Düşük bant genişlikli acil uzak güncelleme (yalnız küçük yamalar için önerilir; oturum timeout'u yoktur). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Hangi Koşullarda Güncelleme Yapılamaz? (Red Tablosu)}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{l c c Y}
+\toprule
+\textbf{Koşul} & \textbf{Sonuç Kodu} & \textbf{DTC} & \textbf{Açıklama} \\
+\midrule
+Mod \texttt{SERVICE} değil & \texttt{NOT\_ALLOWED (0x04)} & \texttt{0x0026} & \texttt{AccessPolicy} router kapısında engeller (\texttt{USB\_CDC} hariç hedef yine disarmed ister). \\
+Durum \texttt{INIT/READY/ACTIVE/CAL} & \texttt{NOT\_ALLOWED (0x04)} & \texttt{0x0900} & Hareket/kalibrasyon varken flash yazma veya reset yasaktır. \\
+Broadcast hedef (\texttt{0xFE}/\texttt{0xFF}) & Sessiz yoksayma & --- & OTA kesinlikle tekil (\textit{unicast}) çalışır. \\
+Sanal düğüm (\texttt{0x13/0x20/0x21}) & \texttt{UNSUPPORTED (0x01)} & --- & Yalnız birincil fiziksel MCU güncellenebilir. \\
+Yanlış \texttt{target\_node\_id} / \texttt{hw\_type} & \texttt{INVALID\_PARAM (0x02)} & \texttt{0x0900} & Yanlış ECU'ya yanlış binary yüklenmesi donanım seviyesinde önlenir. \\
+\texttt{image\_size == 0} veya \texttt{> 960 KB} & \texttt{OUT\_OF\_RANGE (0x03)} & \texttt{0x0900} & \texttt{slot1\_partition} kapasitesini aşan dosya reddedilir. \\
+Bozuk chunk CRC-16 & \texttt{INVALID\_PARAM (0x02)} & \texttt{0x0901} & Yalnızca o 52 B chunk tekrar istenir. \\
+Sırasız \texttt{offset} & \texttt{OUT\_OF\_RANGE (0x03)} & \texttt{0x0904} & Yanıt \texttt{next\_expected\_offset} döndürür; istemci anında senkron olur. \\
+Farklı kaynak düğüm & \texttt{BUSY (0x05)} & --- & Başka bir operatörün başlattığı oturuma müdahale engellenir. \\
+SHA-256 veya MCUboot başlık hatası & \texttt{INVALID\_PARAM (0x02)} & \texttt{0x0903} & Flash'tan geri okuma kontrolü başarısız; \texttt{slot0} hiç dokunulmadan korunur. \\
+İmzasız / yanlış anahtarlı imaj & Reset sonrası red & MCUboot & MCUboot ECDSA-P256 doğrulamayı geçemeyen imajı boot etmez. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Üç Katmanlı Bütünlük ve Manuel / Otomatik Akış}
+\begin{enumerate}
+    \item \textbf{Chunk CRC-16 (\texttt{crc16\_itu\_t}):} Her 52 B parça \texttt{[offset\_le(4B) || data]} üzerinden doğrulanır. Kayıp ACK durumunda aynı \texttt{offset} tekrar gelirse flash'a ikinci kez yazmadan \textbf{idempotent \texttt{SUCCESS}} döner.
+    \item \textbf{Final SHA-256 (\texttt{flash\_img\_check}):} \texttt{OTA\_FINISH} sırasında RAM değil, \textbf{\texttt{slot1} Flash'tan geri okunan verinin} SHA-256 özeti karşılaştırılır ve MCUboot başlığı doğrulanır.
+    \item \textbf{ECDSA-P256 İmza (MCUboot):} Soğuk reset sonrası MCUboot, imajı ekip anahtarıyla (\texttt{tools/ota/keys/deos\_dev\_ec256.pem}) doğrular. \textbf{Otomatik rollback} için varsayılan mod \texttt{TEST} boot'tur; kullanıcı/Pi \texttt{OTA\_CONFIRM} gönderene kadar imaj geçicidir. Yeni yazılım kilitlenirse veya onaylanmadan reset atılırsa MCUboot önceki sağlam firmware'e geri döner.
+\end{enumerate}
+
+\textbf{Oturum Timeout'u Yoktur:} Web arayüzünden (\texttt{tools/can\_diagnostics\_web} $\rightarrow$ \textbf{Firmware OTA} sekmesi) veya Python CLI'dan (\texttt{tools/ota/deos\_ota\_flash.py}) adımlar tek tek elle çalıştırılabilir:
+\texttt{Enter SERVICE Mode} $\rightarrow$ \texttt{Query Status} $\rightarrow$ \texttt{1. Begin} $\rightarrow$ \texttt{2. Stream} (\texttt{Pause/Resume} destekli) $\rightarrow$ \texttt{3. Finish} $\rightarrow$ \texttt{4. Reboot} $\rightarrow$ \texttt{5. Confirm}.
+İstenirse \textbf{Auto Flash (Begin$\rightarrow$Finish)} butonu veya \texttt{--action auto} komutu da kullanılabilir.
+
+\subsection{Dosya Formatları (\texttt{.bin} / \texttt{.hex} / \texttt{.elf})}
+\begin{itemize}
+    \item \textbf{\texttt{zephyr.signed.bin} (Önerilen):} \texttt{west build --sysbuild} tarafından MCUboot başlığı ve ECDSA-P256 imzasıyla hazır üretilir.
+    \item \textbf{\texttt{.hex} (Intel HEX) ve \texttt{.elf} (ELF32 LE):} Hem Web UI (\texttt{ota\_engine.js}) hem Python CLI (\texttt{deos\_ota\_flash.py}) dosyayı tarayıcı/host tarafında bitişik binary'ye dönüştürür. MCUboot magic (\texttt{0x96F3B83D}) eksikse arayüz açıkça \texttt{MISSING / UNSIGNED} uyarısı gösterir.
+\end{itemize}
+
+\subsection{Derleme ve İlk Kullanım Komutları}
+\begin{verbatim}
+# 1. Ilk ST-Link kurulumu (MCUboot + imzali uygulama)
+west build --sysbuild -b nucleo_h563zi apps/steering -d build/steering --pristine
+west flash -d build/steering
+
+# 2. Sonraki guncellemeler (Raspberry Pi Ethernet UDP)
+python3 tools/ota/deos_ota_flash.py --transport udp --host 192.168.1.10 \
+    --target steering --file build/steering/steering/zephyr/zephyr.signed.bin
+
+# 3. User USB CDC / Web UI
+# tools/can_diagnostics_web/ klasorunu http://localhost:8080 uzerinden acip
+# "Connect Serial" -> "Firmware OTA" sekmesinden .signed.bin/.hex/.elf yukleyin.
+\end{verbatim}
+
+\end{document}

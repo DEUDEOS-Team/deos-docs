@@ -2,7 +2,7 @@
 
 Bu dizin, **DEOS (Dokuz Eylül Otonom Sistemler)** araç içi ve araç dışı dağıtık haberleşme ekosistemini tanımlayan resmi **Arayüz Kontrol Dokümanı (Interface Control Document - ICD)** şartnamesini içerir.
 
-Protokolün tamamı **medya bağımsız çekirdek**, **platform servisleri**, **taşıma katmanları** ve **araç alan servisleri / düğümleri** olmak üzere **15 bağımsız modüler dokümana** ayrılmıştır.
+Protokolün tamamı **medya bağımsız çekirdek**, **platform servisleri**, **taşıma katmanları** ve **araç alan servisleri / düğümleri** olmak üzere **16 bağımsız modüler dokümana** ayrılmıştır.
 
 > **Hızlı Referans Kartı (PDF Açmadan Geliştirme):** Tüm Node ID, Message Class, Service ID, Command ID, payload bayt düzeni ve birim ölçeklerinin tek sayfalık geliştirici özeti için [`docs/QUICK_REFERENCE.md`](../QUICK_REFERENCE.md) dokümanını kullanın.
 
@@ -21,7 +21,7 @@ Protokolün tamamı **medya bağımsız çekirdek**, **platform servisleri**, **
 
 ---
 
-## 2. Modüler Doküman Kataloğu (15 ICD)
+## 2. Modüler Doküman Kataloğu (16 ICD)
 
 | Doküman Kodu | Dosya Adı | Kapsam ve Açıklama |
 |---|---|---|
@@ -40,6 +40,7 @@ Protokolün tamamı **medya bağımsız çekirdek**, **platform servisleri**, **
 | **`DOC-ICD-NODE-BMS-013`** | [ICD_BMS.pdf](ICD_BMS.pdf) | `BMS_MAIN` (`0x20`), `BMS_AUX` (`0x21`), `BMS_GATEWAY` (`0x22`) / `DEOS_SERVICE_BMS` (`0x08`): Toplu (batched) hücre voltajları/sıcaklıkları ve tek paket 5 B balans bitmask'i. |
 | **`DOC-ICD-SRV-IMU-014`** | [ICD_IMU.pdf](ICD_IMU.pdf) | `DEOS_NODE_IMU` (`0x13`, `MAIN_STM32` üzerinde hosted) / `DEOS_SERVICE_IMU` (`0x09`): Bağımsız `ALL_DATA` (18 B), `ACCEL`, `GYRO`, `MAG` (6 B) eksen sorguları. |
 | **`DOC-ICD-SRV-LGHT-015`** | [ICD_Lighting.pdf](ICD_Lighting.pdf) | `DEOS_SERVICE_LIGHTING` (`0x0A`, hedef `MAIN_STM32 = 0x01`): 6 B `STATUS` ve 2 B `SET_LIGHT` (`HAZARD = 0x05` dahil). |
+| **`DOC-ICD-SRV-OTA-016`** | [ICD_OTA_Bootloader.pdf](ICD_OTA_Bootloader.pdf) | `DEOS_SERVICE_OTA` (`0x0B`, unicast-only): Zephyr MCUboot dual-bank OTA, 7 komut (`STATUS`/`BEGIN`/`DATA`/`FINISH`/`REBOOT`/`CONFIRM`/`ABORT`), CRC-16 + SHA-256 + ECDSA-P256 ve `0x0900`–`0x0905` DTC'leri. |
 
 ---
 

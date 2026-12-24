@@ -171,6 +171,17 @@ CAN-FD Veri Alanı: `[0: Version=0x20] [1: Seq] [2: Cmd] [3: Len (0..60)] [4..3+
 | `0x01` | `DEOS_CMD_LIGHTING_STATUS` | `REQUEST`/`STATUS` | 6 B: `[u8 headlight, brake, turn_l, turn_r, hazard, fault_flags]` (`0:OFF, 1:ON, 2:BLINK, 3:FAULT`) |
 | `0x02` | `DEOS_CMD_LIGHTING_SET_LIGHT` | `COMMAND` | `CMD`: 2 B `[u8 light_id (01:HEAD, 02:BRAKE, 03:LEFT, 04:RIGHT, 05:HAZARD, FF:ALL), u8 state (0/1)]` → `RESP`: `[res, 6 B status]` |
 
+### `0x0B` — `DEOS_SERVICE_OTA` (Unicast-Only, Fiziksel MCU, Oturum Timeout'u Yok)
+| Cmd | Sembol | Sınıf | Payload |
+|---|---|---|---|
+| `0x01` | `DEOS_CMD_OTA_STATUS` | `REQUEST` | 0 B → `RESP`: `[res, 16 B]` (`state`, `err`, `flags`, `hw_type`, `bytes_written`, `expected_size`, `fw_ver`, `session_src`) |
+| `0x02` | `DEOS_CMD_OTA_BEGIN` | `COMMAND` | 12 B (`size`, `target_node_id`, `expected_hw_type`, `fw_ver`, `flags`) → `RESP`: `[res, 11 B]` (`max_chunk=52`, `win=1`, `resume_off`, `slot_cap`) |
+| `0x03` | `DEOS_CMD_OTA_DATA` | `COMMAND` | `6 + N` B ($1 \le N \le 52$): `[u32 off, u16 crc16, data[N]]` → `RESP`: `[res, u32 next_expected_off]` |
+| `0x04` | `DEOS_CMD_OTA_FINISH` | `COMMAND` | 32 B (`SHA-256`) → `RESP`: `[res, u32 bytes_written]` (`flash_img_check` + MCUboot hdr + `boot_request_upgrade`) |
+| `0x05` | `DEOS_CMD_OTA_REBOOT` | `COMMAND` | 2 B (`u16 delay_ms`, 0→300 ms) → `RESP`: `[res]` → soğuk reset |
+| `0x06` | `DEOS_CMD_OTA_CONFIRM` | `COMMAND` | 0 B → `RESP`: `[res, u8 confirmed]` (`boot_write_img_confirmed()`) |
+| `0x07` | `DEOS_CMD_OTA_ABORT` | `COMMAND` | 0 B → `RESP`: `[res]` |
+
 ---
 
 ## 5. Geliştirici İçin `deos_core` Handler Kullanım Şablonu
