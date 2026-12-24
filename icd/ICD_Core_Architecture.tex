@@ -1,809 +1,166 @@
-
 \documentclass[a4paper,10pt]{article}
-
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage{geometry}
-\usepackage{booktabs}
-\usepackage{array}
-\usepackage{tabularx}
-\usepackage{longtable}
-\usepackage{listings}
-\usepackage{xcolor}
-\usepackage[hidelinks]{hyperref}
-\usepackage{amsmath}
-
-% Türkçe babel paketinin "=" karakterini listings seçeneklerinde etkilemesini engeller
-
-\geometry{
-    a4paper,
-    top=1.8cm,
-    bottom=1.8cm,
-    left=1.8cm,
-    right=1.8cm
-}
-
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{5pt}
-\renewcommand{\arraystretch}{1.18}
-
-
-\lstdefinestyle{cstyle}{
-    language={[ANSI]C},
-    basicstyle=\ttfamily\small,
-    keywordstyle=\bfseries,
-    commentstyle=\itshape,
-    numbers=left,
-    numberstyle=\tiny,
-    numbersep=7pt,
-    frame=single,
-    breaklines=true,
-    showstringspaces=false,
-    tabsize=4
-}
-
-\newcommand{\hex}[1]{\texttt{0x#1}}
-\newcommand{\code}[1]{\texttt{#1}}
-
-\title{\textbf{DEOS Core Protocol Architecture}\\
-\large Sürüm 1.4 -- Medya Bağımsız Çekirdek Protokol}
-\author{\textbf{Emir Arkalı} (\href{mailto:emirarkali07@gmail.com}{emirarkali07@gmail.com})\\DEOS -- Dokuz Eylül Otonom Sistemler}
-\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 24 Aralık 2026}
+\input{deos_icd_style.tex}
 
 \begin{document}
-\maketitle
+\deosdocsetup{DOC-ICD-CORE-001}{DEOS Core Protocol Architecture ICD}{Medya Ba\u{g}\i ms\i z \c{C}ekirdek Protokol, Adresleme, Desen A ve Eri\c{s}im Politikas\i}
 
-\begin{center}
-\small
-\begin{tabularx}{\textwidth}{ll lX}
-\toprule
-\textbf{Doküman Tipi:} & Core Protocol Specification \& Architecture & \textbf{Doküman Kodu:} & \code{DOC-ICD-CORE-001} \\
-\textbf{Doküman Sürümü:} & Sürüm 1.4 & \textbf{Protokol Sürümü:} & v1.2 (\hex{12}) -- Medya Bağımsız \\
-\textbf{Yazar:} & Emir Arkalı (\texttt{emirarkali07@gmail.com}) & \textbf{Son Değiştiren:} & Emir Arkalı \\
-\textbf{İlk Yayın Tarihi:} & 28 Eylül 2026 & \textbf{Son Revizyon Tarihi:} & 24 Aralık 2026 \\
-\textbf{Durum:} & Yürürlükte / Onaylandı & \textbf{Taşıma / Kapsam:} & Medya Bağımsız Çekirdek Mimari \\
-\bottomrule
-\end{tabularx}
-\end{center}
+\section{Ama\c{c} ve Mimari \.{I}lkeler}
+DEOS (Dokuz Eyl\"ul Otonom Sistemler) Protokol\"u \textbf{v2.0 (\hex{20})}, ara\c{c} i\c{c}i CAN-FD ECU'lar\i, merkezi STM32H563ZI y\"onlendiricisi (\code{MAIN\_STM32}), otonom s\"ur\"u\c{s} k\"opr\"us\"u (\code{ROS\_BRIDGE}) ve uzak yer kontrol istasyonu (\code{GROUND\_CONTROL}) aras\i nda deterministik, s\i f\i r-istisnal\i\ ve medya ba\u{g}\i ms\i z haberle\c{s}me sa\u{g}lar.
 
-\subsection*{Doküman Revizyon Geçmişi}
-\begin{center}
-\small
-\begin{tabularx}{\textwidth}{c c l X}
-\toprule
-\textbf{Revizyon} & \textbf{Tarih} & \textbf{Yazar / Değiştiren} & \textbf{Açıklama} \\
-\midrule
-v0.3 & 28 Eylül 2026 & Emir Arkalı & İlk taslak ve monolitik ICD v0.3 tanımı. \\
-v1.0 & 04 Ekim 2026 & Emir Arkalı & Modüler ICD ayrımı ve çekirdek mimari taslağı. \\
-v1.1 & 13 Ekim 2026 & Emir Arkalı & Medya bağımsız mimari (Universal Frame) kesinleştirildi, CAN-FD detayları ilgili adaptöre devredildi, State/Mode Registry eklendi. \\
-v1.2 & 26 Kasım 2026 & Emir Arkalı & Protokol v1.2 (\hex{12}) geçişi. Sıkı çerçeve uzunluk/sürüm doğrulaması, deterministik unicast/wildcard dağıtımı, \code{deos-protocol} SSOT mimarisi ve \code{DEOS\_NODE\_BROADCAST} alias temizliği. \\
-v1.3 & 20 Aralık 2026 & Emir Arkalı & \code{DEOS\_TRANSPORT\_USB\_CDC} (\hex{04}) teşhis/aynalama hattı eklendi (\code{ETH\_TEXTUAL} kaldırıldı, \code{DEOS\_NODE\_TEXTUAL} \hex{01} rezerve bırakıldı); Router Split Horizon re-broadcast koruması, \code{SAFE}/\code{FAULT} ayrımı ve 9-eksen GY-85 IMU güncellendi. \\
-v1.4 & 24 Aralık 2026 & Emir Arkalı & Birleşik hareket servisi \code{DEOS\_SERVICE\_MOTION} (\hex{09}) eklendi (\code{CMD\_VEL}, \code{SET\_LINEAR\_VEL}, \code{SET\_ANGULAR\_VEL}, \code{SET\_STEERING\_ANGLE}, \code{SET\_BRAKE}); \code{SET\_GEAR} kaldırıldı; \code{deos\_ros\_bridge} ham \code{/cmd\_vel} passthrough (0.001 m/s, 0.001 rad/s) ve işaretli çekiş hızı tanımlandı. \\
-\bottomrule
-\end{tabularx}
-\end{center}
-\vspace{0.8em}
-
-
-\section{Amaç ve Kapsam}
-
-Bu doküman, Dokuz Eylül Otonom Sistemler (DEOS) dağıtık araç sisteminde kullanılan \textbf{medya bağımsız çekirdek protokolü} tanımlar.
-
-DEOS protokolü yalnızca belirli bir donanıma (CAN-FD vb.) bağlı bir hat protokolü değildir; araç kontrol bilgisayarları (STM32), telemetri birimleri (LoRa), gömülü Linux / Raspberry Pi sistemleri (Ethernet TCP/UDP) ve otonom sürüş yazılımları (ROS 2) arasında ortak çalışan üst düzey bir uygulama ve taşıma mimarisidir.
-
-Bu dokümanda:
 \begin{itemize}
-    \item Mantıksal Düğüm Adresleme (Node Address Registry),
-    \item Evrensel Mesaj Öncelik Mimarisi (Priority Registry),
-    \item Mesaj Davranış Sınıfları (Message Class Registry),
-    \item Fonksiyonel Servisler (Service Registry ve Node--Service İlişkisi),
-    \item Medya Bağımsız Evrensel Taşıma Çerçevesi (Universal DEOS Transport Frame),
-    \item İstek--Cevap (Request--Response) ve Konfigürasyon semantiği
+    \item \textbf{Tek Do\u{g}ruluk Kayna\u{g}\i\ (SSOT):} T\"um tel d\"uzeyi sabitler, payload yap\i lar\i\ ve encode/decode yard\i mc\i lar\i\ \code{lib/deos\_protocol} alt\i nda tan\i mlan\i r; C, C++ ve Python taraflar\i\ ayn\i\ kayna\u{g}\i\ kullan\i r.
+    \item \textbf{Bayt S\i ras\i\ ve Hizalama:} T\"um \c{c}ok baytl\i\ say\i lar \textbf{Little-Endian (LSB ilk)} ve t\"um yap\i lar \code{\_\_attribute\_\_((packed))} olarak serile\c{s}tirilir. Maksimum payload uzunlu\u{g}u \textbf{60 bayt}'t\i r.
+    \item \textbf{Desen A (Tek Kaynak = Tek Komut ID):} Okuma/yazma/yan\i t y\"on\"u komut ad\i yla de\u{g}il \code{message\_class} alan\i yla belirlenir (\code{GET\_*} \"onekleri ve ayr\i\ \code{PONG} komutu kald\i r\i lm\i \c{s}t\i r).
+    \item \textbf{Derleme Zaman\i\ Yan\i t Garantisi:} \code{deos\_core} i\c{c}indeki \code{deos\_register\_telemetry\_handler()} ve \code{deos\_register\_command\_handler()} API'leri, uygulama geli\c{s}tiricisinin \code{RESPONSE} d\"onmeyi unutmas\i n\i\ derleme zaman\i nda imk\^ans\i z k\i lar.
 \end{itemize}
-tanımlanmaktadır.
 
-Fiziksel taşıma ortamlarına özel donanımsal kodlama ve çerçeveleme ayrıntıları (CAN-FD için 29-bit CAN ID ve DLC yuvarlama, LoRa için UART senkronizasyonu ve CRC, Ethernet için TCP akış çerçeveleme) ilgili \textbf{Taşıma Adaptörü (Transport Adapter)} dokümanlarında tanımlanmıştır.
-
-Bir Node ID fiziksel bir mikrodenetleyiciye birebir bağlı olmak zorunda değildir. Aynı fiziksel cihaz üzerinde birden fazla mantıksal DEOS Node ID bulunabilir; her Node ID sistemde bağımsız bir mantıksal protokol kimliğidir.
-
-\section{Namespace Hiyerarşisi}
-
-DEOS protokolünde bir mesajın kimliği tek bir ``mesaj numarası'' ile değil, katmanlı bir namespace bileşimiyle belirlenir:
-
-\begin{verbatim}
-DEOS_PROTOCOL
-|
-+-- NODE
-|   +-- SOURCE_NODE
-|   +-- DESTINATION_NODE
-|
-+-- PRIORITY
-|
-+-- MESSAGE_CLASS
-|
-+-- SERVICE
-|   +-- COMMAND
-|       +-- PAYLOAD
-|           +-- PARAMETER_ID   (gerektiğinde)
-|           +-- VALUE          (gerektiğinde)
-|
-+-- PROTOCOL_METADATA
-    +-- VERSION
-    +-- SEQUENCE
-    +-- PAYLOAD_LENGTH
-\end{verbatim}
-
-Buna göre bir mesajın semantik kimliği genel olarak şu bileşenlerden oluşur:
-
-\begin{center}
-\code{Priority + Message Class + Service + Destination + Source + Command}
-\end{center}
-
-Parametre yönetimi yapılan mesajlarda buna ek olarak \code{Parameter ID} kullanılır.
-
-\section{Mesaj Öncelik Mimarisi (Priority Registry)}
-
-DEOS çekirdeğinde (\code{deos\_core}) ve tüm taşıma çerçevelerinde Öncelik (\code{Priority}) alanı \textbf{1 Byte (\code{uint8\_t})} olarak tanımlanır ve taşınır. Protokol standardı olarak bu 1 baytlık alan \hex{00} ile \hex{07} (0 -- 7) arasındaki değerleri alır.
-
-Öncelik değeri; gerek donanımsal bus arbitration (CAN-FD'ye aktarılırken 29-bit ID'nin 3 bitlik alanına haritalanır) gerekse yazılımsal kuyruk (Message Queue, LoRa TX, Router) seviyesinde mesajın öncelik sırasını belirler.
-
-Sayısal olarak daha küçük olan değer her zaman daha yüksek önceliği temsil eder:
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l X}
-\toprule
-Değer & Symbol & Kullanım \\
-\midrule
-0 & \code{DEOS\_PRIO\_EMERGENCY} & Acil durdurma ve en kritik safety mesajları (E-Stop) \\
-1 & \code{DEOS\_PRIO\_CRITICAL\_CONTROL} & Kritik gerçek zamanlı kontrol \\
-2 & \code{DEOS\_PRIO\_CONTROL} & Normal sürüş kontrol mesajları \\
-3 & \code{DEOS\_PRIO\_STATUS} & Durum ve geri besleme mesajları \\
-4 & \code{DEOS\_PRIO\_CONFIG} & Konfigürasyon ve kalibrasyon \\
-5 & \code{DEOS\_PRIO\_NETWORK} & Network management / heartbeat / ping-pong \\
-6 & \code{DEOS\_PRIO\_LOW} & Düşük öncelikli servis trafiği \\
-7 & \code{DEOS\_PRIO\_BACKGROUND} & Arka plan / geliştirme trafiği \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\section{Node Address Registry}
-
-Her fiziksel veya sanal DEOS haberleşme düğümüne sistem genelinde benzersiz bir 8-bit
-Logical Node ID atanır. Node ID, düğümün fiziksel donanım adresi veya transport adresi
-değildir; protokol içerisindeki mantıksal kimliğidir.
-
-\subsection{Adres Aralıkları}
-
-\begin{center}
-\begin{tabularx}{\textwidth}{l X}
-\toprule
-Adres Aralığı & Kullanım \\
-\midrule
-\hex{00} & Invalid / Unassigned \\
-\hex{01}--\hex{0F} & Merkezi sistem ve virtual node'lar \\
-\hex{10}--\hex{1F} & Aktüatör / motor ECU düğümleri \\
-\hex{20}--\hex{2F} & Güç sistemi / BMS düğümleri \\
-\hex{30}--\hex{3F} & Gateway / protocol bridge düğümleri \\
-\hex{40}--\hex{5F} & Sensör düğümleri için ayrılmış alan \\
-\hex{60}--\hex{DF} & Gelecek genişleme \\
-\hex{E0}--\hex{EF} & Geliştirme / test düğümleri \\
-\hex{F0}--\hex{FD} & Diagnostik ve servis araçları \\
-\hex{FE} & CAN Broadcast (Sadece CAN arayüzü) \\
-\hex{FF} & Global Broadcast (Tüm arayüzler) \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\subsection{Virtual Node Atamaları}
-
-Virtual node, bağımsız bir fiziksel mikrodenetleyici veya bilgisayar olmak zorunda olmayan,
-ancak DEOS protokolünde kendi Source ve Destination Node ID'si ile adreslenebilen mantıksal
-haberleşme ucudur.
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l l X}
-\toprule
-Node ID & Symbol & Çalıştığı Ortam & Görev \\
-\midrule
-\hex{01} & \code{DEOS\_NODE\_TEXTUAL} & Rezerve (Kullanılmıyor) & ICD'de rezerve edilmiş sanal düğüm kimliği (aktif yönlendirmesi kaldırılmıştır) \\
-\hex{02} & \code{DEOS\_NODE\_GROUND\_CONTROL} & Uzak yer kontrol yazılımı & LoRa üzerinden telemetri ve yer istasyonu kontrol ucu \\
-\hex{04} & \code{DEOS\_NODE\_ROS\_BRIDGE} & Gömülü Linux / ROS 2 & Ethernet Connected-UDP 5001 portu üzerinden ROS 2 Köprüsü (\code{deos\_ros\_bridge}), otonom sürüş entegrasyonu \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\code{DEOS\_NODE\_TEXTUAL} (\hex{01}) geriye dönük ICD uyumluluğu için adres tablosunda rezerve olarak korunur;
-güncel araç mimarisinde yerel operatör teşhis ve komut girişi \code{DEOS\_NODE\_DIAG\_TOOL} (\hex{F0}) üzerinden
-User USB CDC ACM (\code{DEOS\_TRANSPORT\_USB\_CDC}) hattıyla sağlanır. ROS 2 Bridge ve Ground Control
-Node'ları ihtiyaç duydukları servisleri kaynak veya hedef olarak kullanabilir.
-
-\subsection{Physical (Fiziksel) Node Atamaları}
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l l X}
-\toprule
-Node ID & Symbol & Fiziksel Cihaz & Görev \\
-\midrule
-\hex{03} & \code{DEOS\_NODE\_MAIN\_STM32} & STM32H563ZI & Araç ana fiziksel kontrol ve ağ yönlendirici (Router) düğümü \\
-\hex{10} & \code{DEOS\_NODE\_TRACTION} & STM32 Traction ECU & Tahrik / invertör sistemi kontrolü \\
-\hex{11} & \code{DEOS\_NODE\_STEERING} & STM32 Steering ECU & Direksiyon açısı ve motoru kontrolü \\
-\hex{12} & \code{DEOS\_NODE\_BRAKE} & STM32 Brake ECU & Mekanik ve hidrolik frenleme sistemi kontrolü \\
-\hex{30} & \code{DEOS\_NODE\_BMS\_GATEWAY} & CAN Gateway Donanımı & Classic CAN (Daly) ile CAN-FD omurgası arası donanımsal köprü \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\subsection{Hosted / Sanal (Virtual Local) Node Atamaları}
-DEOS protokolünde bir fiziksel mikrodenetleyici birden fazla mantıksal düğüme ev sahipliği yapabilir (\code{deos\_register\_local\_node}).
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l l X}
-\toprule
-Node ID & Symbol & Barındıran Fiziksel Düğüm & Görev ve Açıklama \\
-\midrule
-\hex{13} & \code{DEOS\_NODE\_IMU} & \code{DEOS\_NODE\_MAIN\_STM32} (\hex{03}) & Araç ana kartı üzerindeki 9-eksen GY-85 (I2C) ataletsel ölçüm sensörü telemetrisi \\
-\hex{20} & \code{DEOS\_NODE\_BMS\_MAIN} & \code{DEOS\_NODE\_BMS\_GATEWAY} (\hex{30}) & Daly BMS \#1 (20S / 72V Ana Çekiş Bataryası) sanal proxy düğümü \\
-\hex{21} & \code{DEOS\_NODE\_BMS\_AUX} & \code{DEOS\_NODE\_BMS\_GATEWAY} (\hex{30}) & Daly BMS \#2 (7S / 25.2V Yardımcı Batarya) sanal proxy düğümü \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\subsection{Servis ve Özel Adres Atamaları}
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l l X}
-\toprule
-Node ID & Symbol & Tür & Görev \\
-\midrule
-\hex{F0} & \code{DEOS\_NODE\_DIAG\_TOOL} & Servis aracı & User USB CDC ACM (\code{DEOS\_TRANSPORT\_USB\_CDC}) ve CAN-FD üzerinden harici diagnostik / test aracı \\
-\hex{FE} & \code{DEOS\_NODE\_CAN\_BROADCAST} & Mantıksal Yayın & Sadece donanımsal CAN-FD hattındaki düğümlere yayın (Heartbeat vb.) \\
-\hex{FF} & \code{DEOS\_NODE\_GLOBAL\_BROADCAST} & Mantıksal Yayın & CAN, LoRa, Ethernet dahil tüm ağ arayüzlerine genel yayın (E-STOP, State) \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\subsection{Node Enum Tanımı}
-
-\begin{lstlisting}[style=cstyle]
-typedef enum
-{
-    DEOS_NODE_INVALID        = 0x00,
-
-    DEOS_NODE_TEXTUAL        = 0x01,
-    DEOS_NODE_GROUND_CONTROL = 0x02,
-    DEOS_NODE_MAIN_STM32     = 0x03,
-    DEOS_NODE_ROS_BRIDGE     = 0x04,
-
-    DEOS_NODE_TRACTION       = 0x10,
-    DEOS_NODE_STEERING       = 0x11,
-    DEOS_NODE_BRAKE          = 0x12,
-    DEOS_NODE_IMU            = 0x13,
-
-    DEOS_NODE_BMS_MAIN       = 0x20,
-    DEOS_NODE_BMS_AUX        = 0x21,
-
-    DEOS_NODE_BMS_GATEWAY    = 0x30,
-
-    DEOS_NODE_DIAG_TOOL      = 0xF0,
-
-    DEOS_NODE_CAN_BROADCAST      = 0xFE,
-    DEOS_NODE_GLOBAL_BROADCAST   = 0xFF
-} deos_node_id_t;
-\end{lstlisting}
-
-
-\newpage
-
-\section{Message Class Registry}
-
-Message Class alanı mesajın hangi amaçla gönderildiğini tanımlar. Message Class,
-fonksiyonel servisten bağımsızdır.
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l X}
-\toprule
-ID & Symbol & Açıklama \\
-\midrule
-\hex{0} & \code{DEOS\_CLASS\_SAFETY} & Acil / safety-critical mesaj \\
-\hex{1} & \code{DEOS\_CLASS\_COMMAND} & Normal gerçek zamanlı kontrol komutu \\
-\hex{2} & \code{DEOS\_CLASS\_STATUS} & Durum / geri besleme / telemetri \\
-\hex{3} & \code{DEOS\_CLASS\_EVENT} & Fault veya olay bildirimi \\
-\hex{4} & \code{DEOS\_CLASS\_REQUEST} & Cevap beklenen okuma, sorgulama veya işlem isteği \\
-\hex{5} & \code{DEOS\_CLASS\_RESPONSE} & Bir REQUEST veya cevap gerektiren işleme verilen protokol cevabı \\
-\hex{6} & \code{DEOS\_CLASS\_CONFIG} & Parametre ve konfigürasyon işlemleri \\
-\hex{7} & \code{DEOS\_CLASS\_NETWORK} & Ağ yönetimi / heartbeat \\
-\hex{8}--\hex{F} & Reserved & Gelecek kullanım \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\begin{lstlisting}[style=cstyle]
-typedef enum
-{
-    DEOS_CLASS_SAFETY   = 0x0,
-    DEOS_CLASS_COMMAND  = 0x1,
-    DEOS_CLASS_STATUS   = 0x2,
-    DEOS_CLASS_EVENT    = 0x3,
-    DEOS_CLASS_REQUEST  = 0x4,
-    DEOS_CLASS_RESPONSE = 0x5,
-    DEOS_CLASS_CONFIG   = 0x6,
-    DEOS_CLASS_NETWORK  = 0x7
-} deos_message_class_t;
-\end{lstlisting}
-
-\subsection{Message Class ve Service Arasındaki Fark}
-
-Message Class ile Service farklı sorulara cevap verir:
-
-\begin{center}
-\begin{tabularx}{\textwidth}{l X X}
-\toprule
-Alan & Cevapladığı soru & Örnek \\
-\midrule
-Message Class & Mesaj node içerisinde hangi tür işlem akışına aittir? & COMMAND, CONFIG, NETWORK, RESPONSE \\
-Service & Mesaj hangi fonksiyonel alana aittir? & MOTION, STEERING, BRAKE, BMS, SYSTEM \\
-Command & Bu fonksiyonel alan içerisinde tam olarak hangi işlem yapılacaktır? & CMD\_VEL, SET\_STEERING\_ANGLE, SET\_PARAMETER, PING \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-Aynı Service farklı Message Class'lar altında kullanılabilir. Örneğin STEERING servisi için:
-
-\begin{verbatim}
-COMMAND / MOTION   / SET_STEERING_ANGLE
-CONFIG  / STEERING / SET_PARAMETER
-REQUEST / STEERING / GET_STATUS
-\end{verbatim}
-
-Burada hareket set-point komutları birleşik \code{DEOS\_SERVICE\_MOTION} (\hex{09}) alanında toplanırken,
-alt sistem bazlı durum/konfigürasyon akışları kendi servis alanlarında (\code{TRACTION}, \code{STEERING}, \code{BRAKE}) yürütülür.
-
-Tersi de mümkündür: aynı Message Class farklı Service'lerde kullanılabilir:
-
-\begin{verbatim}
-COMMAND / MOTION   / CMD_VEL
-COMMAND / TRACTION / SET_TORQUE_LIMIT
-COMMAND / LIGHTING / TURN_ON
-\end{verbatim}
-
-Bu örneklerde Message Class tüm mesajların normal kontrol komutu olduğunu, Service ise hangi
-alt sisteme veya birleşik hareket domaine ait olduklarını belirtir.
-
-\section{Service Registry}
-
-Service alanı mesajın hangi fonksiyonel domaine ait olduğunu gösterir. 29-bit CAN-FD
-Extended ID içerisinde Service alanı 6 bit (\hex{00}--\hex{3F}, 64 servis) genişliğindedir;
-\code{GET\_NODE\_INFO} \code{supported\_services} bitmask alanı 32 bit (\hex{00}--\hex{1F}) destekler.
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l X}
-\toprule
-Service ID & Symbol & Amaç \\
-\midrule
-\hex{00} & \code{DEOS\_SERVICE\_SYSTEM} & Genel node state/mode/reset/heartbeat/ping/subscribe \\
-\hex{01} & \code{DEOS\_SERVICE\_TRACTION} & Tahrik durumu, tork limiti ve parametreleri \\
-\hex{02} & \code{DEOS\_SERVICE\_STEERING} & Direksiyon durumu, kontrol modu ve parametreleri \\
-\hex{03} & \code{DEOS\_SERVICE\_BRAKE} & Fren durumu, modu, park freni, prefill ve parametreleri \\
-\hex{04} & \code{DEOS\_SERVICE\_BMS} & Batarya ve BMS verileri \\
-\hex{05} & \code{DEOS\_SERVICE\_CALIBRATION} & Kalibrasyon işlemleri \\
-\hex{06} & \code{DEOS\_SERVICE\_DIAGNOSTIC} & Fault / sağlık / ağ istatistikleri / olay bildirimi \\
-\hex{07} & \code{DEOS\_SERVICE\_SENSORS} & Sensör verileri (IMU) \\
-\hex{08} & \code{DEOS\_SERVICE\_LIGHTING} & Aydınlatma ve sinyalizasyon sistemi \\
-\hex{09} & \code{DEOS\_SERVICE\_MOTION} & Birleşik araç hareket komutları (ham \code{CMD\_VEL} ve tek-eksen hareket hedefleri) \\
-\hex{0A}--\hex{3F} & Reserved & Yeni servisler için ayrılmış alan \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\begin{lstlisting}[style=cstyle]
-typedef enum
-{
-    DEOS_SERVICE_SYSTEM      = 0x00,
-    DEOS_SERVICE_TRACTION    = 0x01,
-    DEOS_SERVICE_STEERING    = 0x02,
-    DEOS_SERVICE_BRAKE       = 0x03,
-    DEOS_SERVICE_BMS         = 0x04,
-    DEOS_SERVICE_CALIBRATION = 0x05,
-    DEOS_SERVICE_DIAGNOSTIC  = 0x06,
-    DEOS_SERVICE_SENSORS     = 0x07,
-    DEOS_SERVICE_LIGHTING    = 0x08,
-    DEOS_SERVICE_MOTION      = 0x09
-} deos_service_id_t;
-\end{lstlisting}
-
-\subsection{Birleşik Hareket Servisi (\code{DEOS\_SERVICE\_MOTION = 0x09})}
-
-\code{DEOS\_SERVICE\_MOTION}, ROS 2 köprüsünden veya operatör araçlarından gelen ham araç hızı
-(\code{/cmd\_vel}) ile tek-eksen aktüatör hareket hedeflerini tek fonksiyonel serviste toplar.
-\code{deos\_ros\_bridge} hiçbir kinematik (Ackermann vb.) dönüşüm yapmadan 3 ondalık basamak
-sabit nokta hassasiyetiyle (\code{0.001}) \code{DEOS\_CMD\_MOTION\_CMD\_VEL} paketini
-\code{DEOS\_NODE\_CAN\_BROADCAST} (\hex{FE}) hedefine yayınlar; her ECU ihtiyaç duyduğu
-bileşeni (\code{linear\_x}, \code{angular\_z} veya ikisini birden) kendi içinde işler.
+\section{9-Bayt Evrensel Ta\c{s}\i ma \c{C}er\c{c}evesi (Universal Frame)}
+Ethernet UDP, LoRa UART ve USB CDC hatlar\i nda kullan\i lan standart paket ba\c{s}l\i \u{g}\i\ ($9 + N$ bayt, $0 \le N \le 60$):
 
 \begin{center}
 \small
-\begin{tabularx}{\textwidth}{c l c X}
+\begin{tabularx}{\textwidth}{c l c Y}
 \toprule
-\textbf{Cmd ID} & \textbf{Sembol} & \textbf{Boyut} & \textbf{Little-Endian Payload Yerleşimi} \\
+\tblhead \textbf{Bayt} & \textbf{Alan} & \textbf{Tip} & \textbf{A\c{c}\i klama} \\
 \midrule
-\hex{01} & \code{DEOS\_CMD\_MOTION\_CMD\_VEL} & 4 B & \code{int16\_t linear\_x} (\code{0.001 m/s}, $<$0 geri), \code{int16\_t angular\_z} (\code{0.001 rad/s}, + sol) \\
-\hex{02} & \code{DEOS\_CMD\_MOTION\_SET\_LINEAR\_VEL} & 4 B & \code{int16\_t linear\_x} (\code{0.001 m/s}), \code{int16\_t target\_accel} (\code{0.01 m/s$^2$}) \\
-\hex{03} & \code{DEOS\_CMD\_MOTION\_SET\_ANGULAR\_VEL} & 2 B & \code{int16\_t angular\_z} (\code{0.001 rad/s}, + sol) \\
-\hex{04} & \code{DEOS\_CMD\_MOTION\_SET\_STEERING\_ANGLE} & 4 B & \code{int16\_t target\_angle} (\code{0.01 deg}), \code{uint16\_t target\_angular\_velocity} (\code{0.01 deg/s}) \\
-\hex{05} & \code{DEOS\_CMD\_MOTION\_SET\_BRAKE} & 4 B & \code{uint16\_t target\_brake\_demand} (\code{0.01 \%}), \code{int16\_t target\_deceleration} (\code{0.01 m/s$^2$}) \\
+0 & \code{destination} & \code{uint8\_t} & Hedef mant\i ksal d\"u\u{g}\"um (\code{deos\_node\_id\_t}) \\
+1 & \code{source} & \code{uint8\_t} & Kaynak mant\i ksal d\"u\u{g}\"um (\code{deos\_node\_id\_t}) \\
+2 & \code{priority} & \code{uint8\_t} & \"Oncelik seviyesi (\code{0..7}; d\"u\c{s}\"uk say\i\ = y\"uksek \"oncelik) \\
+3 & \code{version} & \code{uint8\_t} & Protokol s\"ur\"um\"u — zorunlu \textbf{\hex{20}} (uyumsuz paket \code{-EPROTONOSUPPORT} ile reddedilir) \\
+4 & \code{message\_class} & \code{uint8\_t} & Mesaj s\i n\i f\i\ (\hex{00}--\hex{05}) \\
+5 & \code{service} & \code{uint8\_t} & Fonksiyonel servis kimli\u{g}i (\hex{00}--\hex{0A}, 6-bit CAN-FD kapasitesi \hex{00}--\hex{3F}) \\
+6 & \code{command} & \code{uint8\_t} & Servis i\c{c}i komut kimli\u{g}i (\hex{00}--\hex{FF}) \\
+7 & \code{sequence} & \code{uint8\_t} & Kaynak d\"u\u{g}\"um bazl\i\ TX s\i ra sayac\i\ (\code{0..255}) \\
+8 & \code{payload\_len} & \code{uint8\_t} & Payload uzunlu\u{g}u $N$ (\code{0..60}) \\
+$9..8+N$ & \code{payload} & \code{uint8\_t[N]} & Komuta \"ozg\"u Little-Endian packed veri \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-Eski \code{TRACTION 0x01/0x04 (SET\_GEAR)}, \code{STEERING 0x01} ve \code{BRAKE 0x01} komut numaraları
-rezerve bırakılmıştır; geri sürüş negatif \code{linear\_x} değeri ile temsil edilir.
-
-
-\section{Node--Service İlişkisi}
-
-Node ve Service aynı kavram değildir. Node, fiziksel veya sanal haberleşme düğümünü;
-Service ise mesajın ait olduğu fonksiyonel alanı tanımlar. Bir node'un belirli bir servise
-mesaj gönderebilmesi, o servisin kendisi üzerinde barındırıldığı anlamına gelmez.
-
-Aşağıdaki tablo temel service handler sahipliğini gösterir. Her adreslenebilir DEOS node'u,
-ayrıca bu ICD'de tanımlanan ortak SYSTEM/NETWORK PING--PONG davranışını desteklemek zorundadır.
+\section{Mesaj S\i n\i flar\i\ (\code{deos\_message\_class\_t} -- S\i f\i r \.{I}stisna)}
+CAN-FD arbitrasyonunda d\"u\c{s}\"uk say\i sal de\u{g}erler \"onceliklidir. S\i n\i flar \hex{0}--\hex{5} aral\i \u{g}\i nda deliksizdir:
 
 \begin{center}
 \small
-\begin{tabularx}{\textwidth}{l *{9}{>{\centering\arraybackslash}X}}
+\begin{tabularx}{\textwidth}{c l Y c}
 \toprule
-Node & SYS & TRAC & STEER & BRAKE & BMS & CAL & DIAG & LIGHT & MOT \\
+\tblhead \textbf{ID} & \textbf{Sembol} & \textbf{Semantik ve Tel Format\i} & \textbf{RESPONSE Kural\i} \\
 \midrule
-GROUND\_CONTROL & X & -- & -- & -- & -- & -- & X & -- & -- \\
-MAIN\_STM32 & X & X & X & X & X & X & X & X & X \\
-ROS\_BRIDGE & X & -- & -- & -- & -- & -- & X & -- & -- \\
-TRACTION & X & X & -- & -- & -- & X & X & -- & X \\
-STEERING & X & -- & X & -- & -- & X & X & -- & X \\
-BRAKE & X & -- & -- & X & -- & X & X & -- & X \\
-BMS\_MAIN & X & -- & -- & -- & X & -- & X & -- & -- \\
-BMS\_AUX & X & -- & -- & -- & X & -- & X & -- & -- \\
-BMS\_GATEWAY & X & -- & -- & -- & X & -- & X & -- & -- \\
+\hex{0} & \code{DEOS\_CLASS\_SETPOINT} & 20--50 Hz s\"urekli s\"ur\"u\c{s}/hedef ak\i \c{s}\i\ (\code{MOTION/*}). & \textbf{ASLA} \\
+\hex{1} & \code{DEOS\_CLASS\_COMMAND} & Ayr\i k durum/aksiyon/yazma emri (\code{STATE}, \code{MODE}, \code{CAL/*}, \code{PARAM/*}, \code{SET\_*}, \code{CLEAR\_FAULTS}). & \textbf{Unicast'te ZORUNLU} \\
+\hex{2} & \code{DEOS\_CLASS\_EVENT} & Asenkron olay bildirimi (\code{DIAGNOSTIC/FAULT\_EVENT}). & \textbf{ASLA} \\
+\hex{3} & \code{DEOS\_CLASS\_STATUS} & Periyodik/abonelik telemetri yay\i n\i\ (\code{HEARTBEAT}, \code{*/STATUS}, \code{IMU/*}). \textbf{Saf g\"ovde} (\code{result\_code} YOK). & \textbf{ASLA} \\
+\hex{4} & \code{DEOS\_CLASS\_REQUEST} & Yaln\i zca okuma/sorgulama/abonelik iste\u{g}i. Broadcast \code{REQUEST} yoksay\i l\i r. & \textbf{Unicast'te ZORUNLU} \\
+\hex{5} & \code{DEOS\_CLASS\_RESPONSE} & \code{REQUEST} veya unicast \code{COMMAND} yan\i t\i. \textbf{Bayt 0 = \code{deos\_result\_t}}, ard\i ndan opsiyonel g\"ovde. & \textbf{ASLA} \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-Tablodaki işaretler, ilgili node'un o servise ait mesajları desteklediğini ifade eder;
-mesaj gönderme yeteneğini sınırlamaz. Örneğin \code{DEOS\_NODE\_TEXTUAL}, hedefi
-\code{DEOS\_NODE\_STEERING} olan ve \code{DEOS\_SERVICE\_STEERING} kullanan bir CONFIG
-veya REQUEST mesajı gönderebilir.
+\section{\"Oncelik Kay\i t Defteri (\code{deos\_priority\_t})}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c l Y}
+\toprule
+\tblhead \textbf{De\u{g}er} & \textbf{Sembol} & \textbf{Kullan\i m Alan\i} \\
+\midrule
+0 & \code{DEOS\_PRIO\_EMERGENCY} & E-STOP (\code{SAFE}), kritik ar\i za (\code{FAULT}) eskalasyonu, acil \code{FAULT\_EVENT} \\
+1 & \code{DEOS\_PRIO\_CRITICAL\_CONTROL} & Ger\c{c}ek zamanl\i\ hareket set-point ak\i \c{s}lar\i\ (\code{MOTION/*}) \\
+2 & \code{DEOS\_PRIO\_CONTROL} & Normal y\"onetim ve kontrol komutlar\i\ (\code{STATE}, \code{MODE}, \code{LIGHTING}, \code{SET\_PARK}) \\
+3 & \code{DEOS\_PRIO\_STATUS} & Telemetri yan\i tlar\i\ ve periyodik \code{STATUS} yay\i nlar\i \\
+4 & \code{DEOS\_PRIO\_SERVICE} & \code{PARAMETERS}, \code{CALIBRATION}, \code{SUBSCRIBE}/\code{UNSUBSCRIBE} i\c{s}lemleri \\
+5 & \code{DEOS\_PRIO\_NETWORK} & \code{HEARTBEAT}, \code{PING}, \code{NODE\_INFO} \\
+6 & \code{DEOS\_PRIO\_LOW} & Toplu ar\i za d\"ok\"um\"u (\code{FAULTS}) ve d\"u\c{s}\"uk \"oncelikli te\c{s}his \\
+7 & \code{DEOS\_PRIO\_BACKGROUND} & Arka plan ve geli\c{s}tirme trafi\u{g}i \\
+\bottomrule
+\end{tabularx}
+\end{center}
 
-Örneğin direksiyon düğümüne normal sürüş komutu gönderilirken
-\code{Destination = DEOS\_NODE\_STEERING}, \code{Service = DEOS\_SERVICE\_STEERING}
-kullanılır. Aynı fiziksel düğüme kalibrasyon komutu gönderilirken
-\code{Destination = DEOS\_NODE\_STEERING}, \code{Service = DEOS\_SERVICE\_CALIBRATION}
-kullanılır.
+\section{Mant\i ksal D\"u\u{g}\"um Adresleri (\code{deos\_node\_id\_t})}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c l l l Y}
+\toprule
+\tblhead \textbf{ID} & \textbf{Sembol} & \textbf{Hat} & \textbf{Rol} & \textbf{Sorumluluk} \\
+\midrule
+\hex{00} & \code{DEOS\_NODE\_INVALID} & -- & -- & Ge\c{c}ersiz / bo\c{s} adres \\
+\hex{01} & \code{DEOS\_NODE\_MAIN\_STM32} & \code{LOCAL} & Otorite & Ana VCU, \c{c}oklu hat y\"onlendiricisi, \code{LIGHTING}, \code{MODE} \\
+\hex{02} & \code{DEOS\_NODE\_GROUND\_CONTROL} & \code{UART\_LORA} & \code{OPERATOR} & Uzak yer kontrol istasyonu \\
+\hex{03} & \code{DEOS\_NODE\_ROS\_BRIDGE} & \code{ETH\_ROS\_BRIDGE} & \code{AUTONOMY} & Raspberry Pi ROS 2 otonomi k\"opr\"us\"u (UDP 5001) \\
+\hex{10} & \code{DEOS\_NODE\_TRACTION} & \code{CAN\_FD} & \code{VEHICLE\_ECU} & Tahrik motor kontrolc\"us\"u \\
+\hex{11} & \code{DEOS\_NODE\_STEERING} & \code{CAN\_FD} & \code{VEHICLE\_ECU} & Direksiyon akt\"uat\"or kontrolc\"us\"u \\
+\hex{12} & \code{DEOS\_NODE\_BRAKE} & \code{CAN\_FD} & \code{VEHICLE\_ECU} & Elektronik fren / EBS kontrolc\"us\"u \\
+\hex{13} & \code{DEOS\_NODE\_IMU} & \code{LOCAL} (hosted) & Yerel & \code{MAIN\_STM32} \"uzerinde bar\i nan 9-DOF GY-85 IMU \\
+\hex{20} & \code{DEOS\_NODE\_BMS\_MAIN} & \code{CAN\_FD} (hosted) & \code{VEHICLE\_ECU} & Ana 20S batarya mant\i ksal d\"u\u{g}\"um\"u (\code{BMS\_GATEWAY} i\c{c}inde) \\
+\hex{21} & \code{DEOS\_NODE\_BMS\_AUX} & \code{CAN\_FD} (hosted) & \code{VEHICLE\_ECU} & Yard\i mc\i\ 7S batarya mant\i ksal d\"u\u{g}\"um\"u (\code{BMS\_GATEWAY} i\c{c}inde) \\
+\hex{22} & \code{DEOS\_NODE\_BMS\_GATEWAY} & \code{CAN\_FD} & \code{VEHICLE\_ECU} & CAN-FD $\leftrightarrow$ Daly Classic CAN a\u{g} ge\c{c}idi \\
+\hex{F0} & \code{DEOS\_NODE\_DIAG\_TOOL} & \code{USB\_CDC} / \code{CAN\_FD} & \code{OPERATOR} & Fiziksel te\c{s}his / test cihaz\i \\
+\hex{FE} & \code{DEOS\_NODE\_CAN\_BROADCAST} & \code{CAN\_FD} & Yay\i n & Yaln\i zca CAN-FD hatt\i na yay\i n (\code{CMD\_VEL}, boot HB) \\
+\hex{FF} & \code{DEOS\_NODE\_GLOBAL\_BROADCAST} & T\"um hatlar & Yay\i n & T\"um hatlara genel yay\i n (\code{SAFE}, \code{FAULT}, sistem \code{STATE}) \\
+\bottomrule
+\end{tabularx}
+\end{center}
 
-\section{Çoklu Taşıma Katmanı Mimarisi (Multi-Transport Architecture)}
+\section{2 Katmanl\i\ Servis Kay\i t Defteri (\code{deos\_service\_id\_t})}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c l l Y}
+\toprule
+\tblhead \textbf{ID} & \textbf{Katman} & \textbf{Sembol} & \textbf{Komutlar (Desen A, Deliksiz)} \\
+\midrule
+\hex{00} & Platform & \code{DEOS\_SERVICE\_SYSTEM} & \code{01 STATE}, \code{02 MODE}, \code{03 NODE\_INFO}, \code{04 HEARTBEAT}, \code{05 PING}, \code{06 SUBSCRIBE}, \code{07 UNSUBSCRIBE} \\
+\hex{01} & Platform & \code{DEOS\_SERVICE\_DIAGNOSTIC} & \code{01 FAULTS}, \code{02 CLEAR\_FAULTS}, \code{03 NET\_STATS}, \code{04 FAULT\_EVENT} \\
+\hex{02} & Platform & \code{DEOS\_SERVICE\_CALIBRATION} & \code{01 STATUS}, \code{02 START}, \code{03 ABORT}, \code{04 SAVE\_RESULT}, \code{05 CLEAR\_RESULT} \\
+\hex{03} & Platform & \code{DEOS\_SERVICE\_PARAMETERS} & \code{01 READ}, \code{02 WRITE}, \code{03 SAVE}, \code{04 RESTORE\_DEFAULTS} \\
+\hex{04} & Ara\c{c} & \code{DEOS\_SERVICE\_MOTION} & \code{01 CMD\_VEL}, \code{02 LINEAR\_VEL}, \code{03 ANGULAR\_VEL}, \code{04 STEERING\_ANGLE}, \code{05 BRAKE} \\
+\hex{05} & Ara\c{c} & \code{DEOS\_SERVICE\_TRACTION} & \code{01 STATUS}, \code{02 SET\_TORQUE\_LIMIT} \\
+\hex{06} & Ara\c{c} & \code{DEOS\_SERVICE\_STEERING} & \code{01 STATUS} \\
+\hex{07} & Ara\c{c} & \code{DEOS\_SERVICE\_BRAKE} & \code{01 STATUS}, \code{02 SET\_PARK} \\
+\hex{08} & Ara\c{c} & \code{DEOS\_SERVICE\_BMS} & \code{01 STATUS}, \code{02 CELL\_VOLTAGES}, \code{03 TEMPERATURES}, \code{04 BALANCING} \\
+\hex{09} & Ara\c{c} & \code{DEOS\_SERVICE\_IMU} & \code{01 ALL\_DATA}, \code{02 ACCEL}, \code{03 GYRO}, \code{04 MAG} \\
+\hex{0A} & Ara\c{c} & \code{DEOS\_SERVICE\_LIGHTING} & \code{01 STATUS}, \code{02 SET\_LIGHT} \\
+\bottomrule
+\end{tabularx}
+\end{center}
 
-DEOS protokolü, alt taşıma katmanından tamamen soyutlanmış (transport-agnostic) olarak çalışır. Protokol çekirdeği (Core Dispatcher / Router), mesajları medya bağımsız mantıksal formatta (\code{deos\_message\_t} / \code{Universal DEOS Transport Frame}) işler ve hedef düğümün adresine göre ilgili fiziksel taşıma adaptörüne yönlendirir.
+\section{Ara\c{c} Durum Makinesi (\code{deos\_state\_t}) ve Modlar (\code{deos\_mode\_t})}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c l Y | c l Y}
+\toprule
+\tblhead \textbf{ID} & \textbf{Durum} & \textbf{Anlam\i} & \textbf{ID} & \textbf{Mod} & \textbf{Davran\i \c{s}} \\
+\midrule
+\hex{00} & \code{INIT} & A\c{c}\i l\i \c{s} ve donan\i m \"oz-testi & \hex{00} & \code{MANUAL} & Varsay\i lan; operat\"or s\"ur\"u\c{s}\"u \\
+\hex{01} & \code{STANDBY} & Haz\i r bekleme, akt\"uat\"orler pasif & \hex{01} & \code{AUTONOMOUS} & \code{ROS\_BRIDGE} 500 ms watchdog aktif \\
+\hex{02} & \code{READY} & Sistem arm edilmi\c{s}, s\"ur\"u\c{s}e haz\i r & \hex{02} & \code{SERVICE} & Bak\i m modu; arming engelli \\
+\hex{03} & \code{ACTIVE} & Aktif s\"ur\"u\c{s} (hareket izni a\c{c}\i k) & \hex{03} & \code{TEST} & Tezg\^ah / test modu \\
+\hex{04} & \code{CALIBRATING} & Kalibrasyon sekans\i\ aktif & \hex{FF} & \code{UNKNOWN} & Tan\i ms\i z mod \\
+\hex{05} & \code{SAFE} & Fiziksel E-STOP kilidi (operat\"or onay\i\ gerekir) & & & \\
+\hex{06} & \code{FAULT} & Kritik sistem/ECU ar\i zas\i\ (\code{CLEAR\_FAULTS} gerekir) & & & \\
+\bottomrule
+\end{tabularx}
+\end{center}
 
-Sistemde tanımlı fiziksel taşıma adaptörleri ve ilgili ICD dokümanları şunlardır:
+\section{Derleme Zaman\i\ Zorunlu Yan\i t API'si (\code{deos\_core})}
+\begin{lstlisting}[language=C]
+/* 1) Telemetri (REQUEST -> RESPONSE [res, buf] | SUBSCRIBE/ON_CHANGE -> STATUS [buf]) */
+int deos_register_telemetry_handler(deos_service_id_t service, uint8_t command,
+                                    deos_telemetry_provider_t provider, void *user_data);
 
+/* 2) Ayrik Komut (unicast COMMAND -> RESPONSE [res, opt_buf] | broadcast -> sessiz) */
+int deos_register_command_handler(deos_service_id_t service, uint8_t command,
+                                  deos_command_handler_t handler, void *user_data);
+
+/* 3) Surekli SETPOINT / Pasif Dinleyici / Asenkron Isleyici */
+int deos_register_handler(deos_message_class_t message_class, deos_service_id_t service,
+                          uint8_t command, deos_message_handler_t handler, void *user_data);
+\end{lstlisting}
+
+\section{Router Split Horizon ve Eri\c{s}im Politikas\i\ (\code{AccessPolicy})}
+\code{MAIN\_STM32} \"uzerindeki y\"onlendirici t\"um d\i \c{s} paketlerde iki g\"uvenlik katman\i\ uygular:
 \begin{enumerate}
-    \item \textbf{CAN-FD Taşıma Adaptörü (\code{ICD\_CANFD\_Transport}):}
-    Araç içi omurga haberleşmesidir. Çekirdek protokol alanları (Priority, Class, Service, Destination, Source) 29-bit Extended CAN Identifier alanına kodlanır. BRS (Bit Rate Switch) ve DLC yuvarlama kuralları bu adaptör tarafından yürütülür.
-    
-    \item \textbf{Ethernet TCP/UDP Adaptörü (\code{ICD\_Ethernet\_TCP}):}
-    Raspberry Pi, telemetri bilgisayarı ve teşhis araçları ile yüksek bant genişlikli IP iletişimidir. Akış ayrıştırması (stream parsing) için 1 baytlık çerçeve uzunluğu (\code{Length}) öneki kullanılır.
-    
-    \item \textbf{LoRa UART Telemetri Adaptörü (\code{ICD\_LoRa\_Telemetry}):}
-    Yer Kontrol İstasyonu ile araç arasındaki uzun mesafe kablosuz haberleşmedir. Gürültülü açık kanal nedeniyle senkronizasyon başlığı (\code{0xAA 0x55}), paket bayrakları (\code{Flag}) ve \code{CRC16-CCITT} koruma zarfı içerir.
-    
-    \item \textbf{ROS 2 UDP Köprüsü:}
-    Otonom sürüş yazılım katmanı (Navigasyon, Algılama) ile araç kontrol düğümleri arasında çift yönlü durum ve hedef aktarımı sağlar.
+    \item \textbf{Katman 1 (Anti-Spoofing):} Kaynak d\"u\u{g}\"um kimli\u{g}i geldi\u{g}i fiziksel hat ile e\c{s}le\c{s}melidir (\code{ROS\_BRIDGE} yaln\i z Ethernet, \code{GROUND\_CONTROL} yaln\i z LoRa, CAN ECU'lar yaln\i z CAN-FD; fiziksel \code{USB\_CDC} portuna geli\c{s}tirici istisnas\i\ tan\i n\i r).
+    \item \textbf{Katman 2 (RBAC/ACL):} \code{STATE=FAULT} her ge\c{c}erli d\"u\u{g}\"ume a\c{c}\i kt\i r (fail-safe); \code{STATE=SAFE} yaln\i z \code{OPERATOR} ve yap\i land\i r\i lm\i \c{s} E-STOP sahiplerine a\c{c}\i kt\i r; \code{MODE}, \code{CLEAR\_FAULTS}, \code{CALIBRATION} komutlar\i\ ve \code{PARAMETERS} yazma komutlar\i\ yaln\i zca \code{OPERATOR} rol\"une izinlidir.
+    \item \textbf{Split Horizon:} Hi\c{c}bir paket geldi\u{g}i fiziksel hatta geri y\"onlendirilmez; harici bir \code{GLOBAL\_BROADCAST} i\c{s}lenirken yerel handler'lar\i n ayn\i\ komutu tekrar broadcast etmesi engellenir.
 \end{enumerate}
-
-\section{Medya Bağımsız Standart DEOS Taşıma Çerçevesi (Universal Transport Frame)}
-
-DEOS protokolü, CAN-FD donanımının 29-bit Arbitration ID ve bit paketleme kısıtlarından bağımsız olarak; Ethernet (TCP/UDP), LoRa (UART), ROS 2 köprüleri ve Yer Kontrol İstasyonu (Python) gibi tüm harici sistemlerle uçtan uca haberleşebilmek için standart bir \textbf{Evrensel Taşıma Çerçevesi (Universal DEOS Transport Frame)} tanımlar.
-
-Dış ortamdan üretilen bir mesaj, CAN ID hesaplamasına veya donanımsal bit kaydırmalarına gerek kalmaksızın doğrudan bu standart dizilim ile paketlenir. Mesaj STM32 Ana Beyin (Router) katmanına ulaştığında, hedef CAN düğümüyse otomatik olarak 29-bit CAN ID ve CAN-FD verisine dönüştürülür.
-
-\subsection{Standart Çerçeve Anatomisi (Byte Byte)}
-
-Evrensel çerçeve, \textbf{9 Byte Sabit Başlık (Header)} ve ardından gelen $N$ Byte \textbf{Payload} alanından oluşur:
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l c c X}
-\toprule
-\textbf{Byte} & \textbf{Alan Adı} & \textbf{Tip} & \textbf{Boyut} & \textbf{Açıklama} \\
-\midrule
-\textbf{0} & \code{Destination Node} & \code{uint8\_t} & 1 Byte & Hedef düğüm kimliği (Örn: \hex{03} Main STM32, \hex{10} Traction, \hex{FF} Broadcast). \\
-\textbf{1} & \code{Source Node} & \code{uint8\_t} & 1 Byte & Kaynak düğüm kimliği (Örn: \hex{02} Ground Control, \hex{04} ROS Bridge, \hex{F0} Diag Tool). \\
-\textbf{2} & \code{Priority} & \code{uint8\_t} & 1 Byte & Mesaj önceliği (\hex{00} CRITICAL .. \hex{05} NETWORK). \\
-\textbf{3} & \code{Version} & \code{uint8\_t} & 1 Byte & DEOS protokol sürümü (Zorunlu: \hex{12} = v1.2; uyumsuz sürüm \code{-EPROTONOSUPPORT} ile reddedilir). \\
-\textbf{4} & \code{Message Class} & \code{uint8\_t} & 1 Byte & Mesaj sınıfı (\hex{01} COMMAND, \hex{02} RESPONSE, \hex{07} NETWORK vb.). \\
-\textbf{5} & \code{Service ID} & \code{uint8\_t} & 1 Byte & Fonksiyonel servis (\hex{00} SYSTEM, \hex{01} TRACTION, \hex{08} LIGHTING vb.). \\
-\textbf{6} & \code{Command ID} & \code{uint8\_t} & 1 Byte & Servise ait komut (\hex{01} TURN\_ON, \hex{02} TURN\_OFF, \hex{08} PING vb.). \\
-\textbf{7} & \code{Sequence} & \code{uint8\_t} & 1 Byte & Mesaj takip sayacı (\hex{00} -- \hex{FF}). \\
-\textbf{8} & \code{Payload Length} & \code{uint8\_t} & 1 Byte & Arkadan gelen dinamik veri bayt sayısı ($N$, 0--60 byte). \\
-\midrule
-\textbf{9..} & \textbf{Payload} & \code{uint8\_t[$N$]} & $N$ Byte & Gerçek komut/telemetri verisi (Örn: Far ID, Ping ID, Hız hedefi). \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\textbf{Toplam Paket Boyutu:} $9 + N$ Byte. \code{deos\_frame\_decode()} tam uzunluk eşitliğini ($9 + N == \text{frame\_len}$) ve protokol sürümünü (\hex{12}) sıkı biçimde doğrular; eksik/fazla bayt \code{-EBADMSG}, uyumsuz sürüm \code{-EPROTONOSUPPORT} ile reddedilir.
-
-\textbf{Deterministik Handler Dağıtımı:} Unicast mesajlarda \code{deos\_registry\_dispatch()} kayıt sırasından bağımsız olarak önce tam düğüm eşleşmesini arar; yalnızca tam eşleşme yoksa wildcard (\hex{FF}) fallback'i çalıştırır (her unicast mesaj en fazla bir kez işlenir). Broadcast mesajlarda eşleşen tüm handler'lar çağrılır.
-
-\subsection{Taşıma Katmanı Adaptasyonu ve \code{deos\_transport\_t}}
-
-Standart Evrensel Çerçeve ($9+N$ Byte), kullanılacak fiziksel taşıma hattına göre ilgili adaptör sürücüsü tarafından uygun şekilde paketlenir veya dönüştürülür:
-
-\begin{lstlisting}[style=cstyle]
-typedef enum {
-    DEOS_TRANSPORT_LOCAL          = 0,
-    DEOS_TRANSPORT_CAN_FD         = 1,
-    DEOS_TRANSPORT_ETH_ROS_BRIDGE = 2, /* Ethernet Connected-UDP (Port 5001) */
-    DEOS_TRANSPORT_UART_LORA      = 3, /* LoRa UART (115200 baud / 2.4 kbps) */
-    DEOS_TRANSPORT_USB_CDC        = 4, /* User USB CDC ACM diag + traffic mirror */
-    DEOS_TRANSPORT_COUNT          = 5,
-    DEOS_TRANSPORT_BROADCAST_ALL  = 0xFE,
-    DEOS_TRANSPORT_UNKNOWN        = 0xFF
-} deos_transport_t;
-\end{lstlisting}
-
-\begin{itemize}
-    \item \textbf{CAN-FD Omurgası (\code{ICD\_CANFD\_Transport}):} Çerçevenin yönlendirme ve öncelik alanları (Destination, Source, Priority, Message Class, Service) 29-bit Extended CAN Identifier'a dönüştürülür. Geri kalan Version, Sequence, Command, Length ve Payload alanları CAN-FD veri alanına yazılır (500 kbps nominal / 2 Mbps data).
-    \item \textbf{Ethernet ROS 2 Bridge (\code{ICD\_Ethernet\_Transport}):} Connected-UDP (Port 5001, \code{CONFIG\_NET\_TCP=n}) üzerinde \code{[Length (1B)] + [Universal Frame (9+N Byte)]} formatında iletilir.
-    \item \textbf{User USB CDC ACM (\code{DEOS\_TRANSPORT\_USB\_CDC}):} Ana STM32 üzerindeki User USB portu teşhis girişi ve tüm router trafiğinin tek-kopya pasif aynalaması (\code{deos\_router\_set\_mirror\_transport()}) için kullanılır; LoRa/Diag L2 çerçevesiyle sarmalanır: \code{[0xAA 0x55] [Flag] [Length] + [Universal Frame (9+N)] + [CRC16\_LE (2B)]}.
-    \item \textbf{LoRa / Seri Port Arayüzü (\code{ICD\_LoRa\_Transport}):} Senkronizasyon (\hex{AA} \hex{55}), bayrak (\code{0x00}/\code{0x01}/\code{0x02}) ve CRC16-CCITT (\code{crc16\_itu\_t(0xFFFF, ...)}) kontrolü içeren paket yapısı ile sarmalanır.
-\end{itemize}
-
-\subsection{Router Güvenlik, Aynalama ve Split Horizon Koruması}
-
-\begin{itemize}
-    \item \textbf{Split Horizon \& Re-Broadcast Koruması:} Router, bir hattan aldığı paketi aynı hatta geri yönlendirmez. Ayrıca \code{deos\_router} thread-bazlı harici dispatch bağlamı tutar (\code{deos\_router\_get\_current\_incoming\_transport()}, \code{deos\_router\_in\_external\_broadcast\_dispatch()}) ve dışarıdan gelen bir \code{GLOBAL\_BROADCAST} (\hex{FF}) işlenirken yerel bir handler aynı \code{(service, command)} için senkron re-broadcast üretirse bunu otomatik engeller (\code{DEOS\_FAULT\_ROUTER\_LOOPBACK\_DETECTED} WARNING). Farklı payload'lu \code{DEOS\_PRIO\_EMERGENCY} acil yükseltmeleri asla engellenmez.
-    \item \textbf{Trafik Aynalama (Promiscuous Mirror):} \code{deos\_router\_set\_mirror\_transport(DEOS\_TRANSPORT\_USB\_CDC)} aktif edildiğinde, USB'den gelmeyen ve normal yönlendirmeyle USB'ye zaten gönderilmemiş her yönlendirilen paket (CAN-to-CAN dahil) en fazla bir kez best-effort, bloklamasız olarak User USB'ye kopyalanır (host takılı değilken emergency TX fault üretmez).
-\end{itemize}
-
-\section{REQUEST--RESPONSE ve CONFIG Ayrımı}
-
-REQUEST, RESPONSE ve CONFIG birbirinden bağımsız mesaj sınıflarıdır ve farklı amaçlara hizmet eder.
-
-\begin{itemize}
-    \item \code{REQUEST}: Bir düğümden veri, durum veya belirli bir işlem sonucu talep etmek için kullanılır.
-    \item \code{RESPONSE}: REQUEST sınıfındaki bir mesaja veya cevap gerektiren başka bir işleme karşılık dönen cevabı taşır.
-    \item \code{CONFIG}: Bir düğümün çalışma parametrelerini, ayarlarını veya kalıcı yapılandırmasını değiştirmeye yönelik mesajları taşır.
-\end{itemize}
-
-Örneğin bir parametreyi okumak için REQUEST, aynı parametreyi değiştirmek için CONFIG
-kullanılabilir:
-
-\begin{verbatim}
-REQUEST / STEERING / GET_PARAMETER / PID_KP
-CONFIG  / STEERING / SET_PARAMETER / PID_KP
-\end{verbatim}
-
-Her iki işlem için de gerektiğinde RESPONSE sınıfı ile sonuç döndürülebilir. Bu ayrım,
-mesajın ``cevap bekleyip beklemediği'' ile ``konfigürasyon amacı taşıyıp taşımadığı''
-bilgilerinin birbirine karıştırılmasını önler.
-
-\section{Response Altyapısı}
-
-RESPONSE Message Class protokolde ayrılmıştır; ancak hangi komutların zorunlu response
-üreteceği bu registry dokümanında kesinleştirilmemiştir.
-
-Özellikle aşağıdaki işlemler gelecekte response kullanılabilecek adaylardır:
-\begin{itemize}
-    \item Parameter GET/SET,
-    \item state veya mode değişimi,
-    \item kalibrasyon başlatma / kaydetme,
-    \item fault reset / clear,
-    \item node reset,
-    \item servis tipi tek-seferlik yönetim komutları.
-\end{itemize}
-
-\subsection{Generic Response Payload}
-
-\code{DEOS\_CLASS\_RESPONSE} mesajları varsayılan olarak standart bir veri yerleşimi kullanır. Eğer ilgili komut özel bir ek veri döndürmüyorsa, yanıt mesajının içeriği her zaman şu formatta olur:
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l c X}
-\toprule
-Byte & Alan & Tip & Açıklama \\
-\midrule
-0 & Result Code & \code{uint8\_t} & İşlem sonucu (\code{deos\_result\_t}) \\
-1..N & Ek Veri (Opsiyonel) & Değişken & Komuta özgü veri \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-Result code \hex{00} (SUCCESS) olduğunda işlem başarılı sayılır. Bu genel yapı sayesinde, her komut için özel bir response formatı tasarlamaya gerek kalmadan hata yönetimi standartlaştırılmıştır.
-
-Aşağıda standart response result kodları listelenmiştir:
-
-\begin{center}
-\begin{tabular}{c l}
-\toprule
-Kod & Anlam \\
-\midrule
-\hex{00} & SUCCESS \\
-\hex{01} & UNSUPPORTED \\
-\hex{02} & INVALID\_PARAMETER \\
-\hex{03} & OUT\_OF\_RANGE \\
-\hex{04} & NOT\_ALLOWED \\
-\hex{05} & BUSY \\
-\hex{06} & NOT\_READY \\
-\hex{07} & INTERNAL\_ERROR \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-Bu alanın kesin payload yerleşimi sonraki ICD revizyonunda mesaj bazında ayrıntılandırılacaktır.
-
-
-\section{State ve Mode Registry}
-
-DEOS protokolünde sistem durumları iki bağımsız kavramla ele alınır:
-\begin{itemize}
-    \item \textbf{State (Durum):} Düğümün veya aracın anlık operasyonel hazırlık seviyesini belirtir (\code{INIT}, \code{STANDBY}, \code{READY}, \code{ACTIVE}, \code{FAULT} vb.).
-    \item \textbf{Mode (Mod):} Düğümün veya aracın hangi kontrol davranışı ve otonomi mantığı altında çalıştığını belirtir (\code{NORMAL}, \code{MANUAL}, \code{AUTONOMOUS}, \code{SERVICE}, \code{TEST} vb.).
-\end{itemize}
-
-\subsection{State Enum}
-
-\begin{center}
-\begin{tabular}{c l}
-\toprule
-Değer & Symbol \\
-\midrule
-\hex{00} & \code{DEOS\_STATE\_INIT} \\
-\hex{01} & \code{DEOS\_STATE\_STANDBY} \\
-\hex{02} & \code{DEOS\_STATE\_READY} \\
-\hex{03} & \code{DEOS\_STATE\_ACTIVE} \\
-\hex{04} & \code{DEOS\_STATE\_CALIBRATING} \\
-\hex{05} & \code{DEOS\_STATE\_SAFE} \\
-\hex{06} & \code{DEOS\_STATE\_FAULT} \\
-\hex{FF} & \code{DEOS\_STATE\_UNKNOWN} \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\begin{lstlisting}[style=cstyle]
-typedef enum
-{
-    DEOS_STATE_INIT        = 0x00,
-    DEOS_STATE_STANDBY     = 0x01,
-    DEOS_STATE_READY       = 0x02,
-    DEOS_STATE_ACTIVE      = 0x03,
-    DEOS_STATE_CALIBRATING = 0x04,
-    DEOS_STATE_SAFE        = 0x05,
-    DEOS_STATE_FAULT       = 0x06,
-    DEOS_STATE_UNKNOWN     = 0xFF
-} deos_state_t;
-\end{lstlisting}
-
-\subsection{Durum Geçiş Matrisi ve Güvenlik Kuralları (\code{deos\_state})}
-
-DEOS çekirdeğinde durum geçişleri merkezi \code{deos\_state} motoru tarafından 7$\times$7 geçiş matrisi ile zorunlu kılınır. Aynı duruma geçiş ($X \rightarrow X$) idempotent olarak kabul edilir; \code{INIT} durumuna yalnızca donanım reseti ile girilir.
-
-\begin{center}
-\small
-\begin{tabular}{l c c c c c c c}
-\toprule
-\textbf{Mevcut $\backslash$ Hedef} & \code{INIT} & \code{STANDBY} & \code{READY} & \code{ACTIVE} & \code{CAL} & \code{SAFE} & \code{FAULT} \\
-\midrule
-\code{INIT (0x00)}        & --  & EVET & HAYIR & HAYIR & HAYIR & EVET & EVET \\
-\code{STANDBY (0x01)}     & HAYIR & --  & EVET  & HAYIR & EVET  & EVET & EVET \\
-\code{READY (0x02)}       & HAYIR & EVET & --   & EVET  & HAYIR & EVET & EVET \\
-\code{ACTIVE (0x03)}      & HAYIR & EVET & EVET  & --   & HAYIR & EVET & EVET \\
-\code{CALIBRATING (0x04)} & HAYIR & EVET & HAYIR & HAYIR & --   & EVET & EVET \\
-\code{SAFE (0x05)}        & HAYIR & EVET & HAYIR & HAYIR & HAYIR & --  & EVET \\
-\code{FAULT (0x06)}       & HAYIR & EVET & HAYIR & HAYIR & HAYIR & EVET & --  \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\begin{itemize}
-    \item \textbf{İki Adımlı Sürüş Güvenliği (\code{STANDBY $\rightarrow$ READY $\rightarrow$ ACTIVE}):} Doğrudan \code{STANDBY $\rightarrow$ ACTIVE} yasaktır. \code{STANDBY $\rightarrow$ READY} geçişi operatör onayı gerektirir (\code{DEOS\_NODE\_ROS\_BRIDGE} tarafından tetiklenemez); otonom sürüş yalnızca \code{READY} durumunda başlatılabilir.
-    \item \textbf{\code{SAFE} ve \code{FAULT} Ayrımı:} \code{DEOS\_STATE\_SAFE} yalnızca fiziksel E-STOP mantar butonu (\code{deos\_state\_trigger\_estop()} / \code{deos\_state\_release\_estop()}) ve yetkili operatör komutları (\code{GROUND\_CONTROL}, \code{DIAG\_TOOL}, \code{MAIN\_STM32} ve \code{DEOS\_VEHICLE\_ESTOP\_OWNERS}) içindir. Yazılım, sensör, watchdog ve haberleşme arızaları asla \code{SAFE} değil, \code{DEOS\_FAULT\_SEVERITY\_CRITICAL} ile \code{DEOS\_STATE\_FAULT} üretir. Her ikisinde de aktüatör gücü derhal kesilir.
-    \item \textbf{Otomatik Acil Yayın (\code{CRITICAL} Fault):} Herhangi bir düğümde \code{CRITICAL} arıza yükseldiğinde çekirdek yerel durumu acil duruma alır (\code{DEOS\_FAULT\_ESTOP\_TRIGGERED} için \code{SAFE}, diğer tüm kritik hatalar için \code{FAULT}) ve yalnızca yeni geçişte (spam korumalı) \code{DEOS\_PRIO\_EMERGENCY} ile \code{GLOBAL\_BROADCAST} \code{SET\_STATE} yayınlar.
-    \item \textbf{Kaynak Yetkilendirme (Allowlist) ve Acil İstisna:} Tüm araç ECU'ları ortak \code{apps/common/include/vehicle/safety\_config.h} SSOT listesinden beslenir (\code{MAIN\_STM32}, \code{GROUND\_CONTROL}, \code{DIAG\_TOOL}, \code{ROS\_BRIDGE}). \code{FAULT} girişi fail-safe gereği herhangi bir geçerli düğümden kabul edilir; \code{SAFE} girişi yalnızca operatörler, \code{MAIN\_STM32} ve yapılandırılmış fiziksel E-STOP sahipleriyle sınırlıdır (otonomi \code{ROS\_BRIDGE} \code{SAFE} veremez). Çıkış (\code{SAFE/FAULT $\rightarrow$ STANDBY}) için istisna yoktur.
-    \item \textbf{Mandallı (Latched) Kurtarma ve Split-Brain Koruması:} E-STOP mantar düğmesinin geri çekilmesi sistemi otomatik olarak \code{STANDBY}'a döndürmez; aktif kritik arıza kalmadığında yetkili operatör \code{SET\_STATE(STANDBY)} göndermelidir. \code{MAIN\_STM32} üzerindeki \code{NodeSupervisor}, herhangi bir kritik düğümün Heartbeat/\code{GET\_STATE} içinde \code{FAULT} (veya E-STOP sahibinin \code{SAFE}) bildirmesi halinde sistemi derhal o acil duruma yükseltir.
-\end{itemize}
-
-\subsection{Mode Enum}
-
-\begin{center}
-\begin{tabular}{c l}
-\toprule
-Değer & Symbol \\
-\midrule
-\hex{00} & \code{DEOS\_MODE\_NORMAL} \\
-\hex{01} & \code{DEOS\_MODE\_MANUAL} \\
-\hex{02} & \code{DEOS\_MODE\_AUTONOMOUS} \\
-\hex{03} & \code{DEOS\_MODE\_SERVICE} \\
-\hex{04} & \code{DEOS\_MODE\_TEST} \\
-\hex{FF} & \code{DEOS\_MODE\_UNKNOWN} \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\begin{lstlisting}[style=cstyle]
-typedef enum
-{
-    DEOS_MODE_NORMAL     = 0x00,
-    DEOS_MODE_MANUAL     = 0x01,
-    DEOS_MODE_AUTONOMOUS = 0x02,
-    DEOS_MODE_SERVICE    = 0x03,
-    DEOS_MODE_TEST       = 0x04,
-    DEOS_MODE_UNKNOWN    = 0xFF
-} deos_mode_t;
-\end{lstlisting}
-
-\section{Mantıksal Node Kimliği Kuralı}
-
-DEOS ağında her Source ve Destination Node ID bağımsız bir mantıksal protokol kimliğidir.
-Aynı fiziksel cihaz üzerinde birden fazla mantıksal Node ID bulunabilse bile, bir mesaj
-hangi Node ID adına üretiliyorsa çerçevenin Source alanında o Node ID
-kullanılmalıdır.
-
-Bir node başka bir node'un kimliğiyle cevap üretmemelidir. Örneğin
-\code{Destination = DEOS\_NODE\_BMS\_MAIN} olan geçerli bir PING'e verilen PONG mesajında
-\code{Source = DEOS\_NODE\_BMS\_MAIN} kullanılmalıdır.
-
-Bu kural fiziksel yerleşimden ve taşıma katmanından bağımsızdır; ağdaki tüm katılımcılar mantıksal
-Node ID'leri bağımsız haberleşme uçları olarak değerlendirir.
-
-\section{İsimlendirme Standardı}
-
-Tüm protokol sabitlerinde ortak prefix yapısı kullanılır:
-
-\begin{verbatim}
-DEOS_NODE_...
-DEOS_PRIO_...
-DEOS_CLASS_...
-DEOS_SERVICE_...
-DEOS_CMD_<SERVICE>_...
-DEOS_PARAM_<SERVICE>_...
-DEOS_STATE_...
-DEOS_MODE_...
-\end{verbatim}
-
-Örnekler:
-
-\begin{verbatim}
-DEOS_NODE_TEXTUAL
-DEOS_NODE_GROUND_CONTROL
-DEOS_NODE_MAIN_STM32
-DEOS_NODE_ROS_BRIDGE
-DEOS_NODE_STEERING
-DEOS_CLASS_CONFIG
-DEOS_SERVICE_MOTION
-DEOS_CMD_MOTION_CMD_VEL
-DEOS_CMD_MOTION_SET_STEERING_ANGLE
-DEOS_CMD_SET_PARAMETER
-DEOS_PARAM_STEERING_PID_KP
-DEOS_STATE_ACTIVE
-DEOS_MODE_AUTONOMOUS
-\end{verbatim}
-
-
-\section{Özet Registry}
-
-Mevcut DEOS Çekirdek Protokol kararları aşağıdaki şekilde özetlenebilir:
-
-\begin{itemize}
-    \item DEOS protokolü medya bağımsızdır (CAN-FD, Ethernet Connected-UDP, User USB CDC ACM, LoRa UART, ROS 2).
-    \item Standart Evrensel Taşıma Çerçevesi (Universal Frame) 9 bayt sabit başlık ve $N$ bayt dinamik payloaddan oluşur.
-    \item 9-bayt sabit başlık sırasıyla: Destination Node, Source Node, Priority, Version, Message Class, Service ID, Command ID, Sequence ve Payload Length alanlarını içerir.
-    \item DEOS Protocol v1.2 wire sürüm değeri \hex{12}'dir; \code{deos\_frame\_decode()} hem tam uzunluk eşitliğini hem sürüm uyumluluğunu zorunlu kılar.
-    \item Tüm protokol sabitleri, tipleri, global fault ID'leri (\code{deos\_fault\_id\_t}) ve frame/codec/registry implementasyonu tek doğruluk kaynağı (SSOT) olarak \code{deos-protocol} kütüphanesinde tutulur.
-    \item Node ID, sistem genelinde kullanılan 8-bit mantıksal protokol kimliğidir (\hex{00}--\hex{FF}).
-    \item Bir fiziksel donanım üzerinde birden fazla mantıksal Node ID barınabilir; ağda her biri bağımsız bir uçtur.
-    \item Priority alanı 0 (\hex{00} CRITICAL) ile 5 (\hex{05} NETWORK) arasında değer alır.
-    \item Çoklu taşıma ortamlarına aktarım, ilgili Taşıma Adaptörleri (\code{ICD\_CANFD\_Transport}, \code{ICD\_Ethernet\_Transport}, \code{ICD\_LoRa\_Transport}) ve User USB CDC ACM teşhis/aynalama hattı (\code{DEOS\_TRANSPORT\_USB\_CDC}) tarafından yürütülür.
-    \item Fiziksel CAN-FD omurgasında Destination, Source, Priority, Class ve Service alanları 29-bit CAN Identifier'a kodlanır.
-    \item Durum yönetimi birbirinden bağımsız State ve Mode enumarasyonları ile sağlanır.
-    \item Varsayılan çok baytlı sayısal veri sırası Little-Endian'dır.
-    \item Bir cevabın (RESPONSE) Source Node değeri, cevabı üreten mantıksal node kimliği olmalıdır.
-\end{itemize}
 
 \end{document}

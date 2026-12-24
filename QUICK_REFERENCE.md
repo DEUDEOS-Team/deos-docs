@@ -1,131 +1,201 @@
-# DEOS Protokolü - Hızlı Mühendislik Referans Kartı (Quick Reference)
+# DEOS Protocol v2.0 (`0x20`) — Geliştirici Hızlı Referans Kılavuzu (Quick Reference)
 
-Bu doküman; **Firmware (STM32)**, **Otonom Sürüş (ROS 2)**, **Yer Kontrol İstasyonu (Python)** ve **Sensör/BMS Entegrasyonu** geliştiren mühendislerin günlük çalışmada aynı dili konuşması, hızlıca değerleri teyit etmesi ve entegrasyon hatalarını önlemesi için hazırlanmış tek sayfalık pratik referans özetidir.
-
-* **Protokol Wire Sürümü:** `v1.2` (`0x12`)
-* **Doküman Seti:** `DOC-ICD-CORE-001` - `DOC-ICD-SRV-CAL-013`
-* **Bayt Dizilimi (Endianness):** **TÜM VERİLER LITTLE-ENDIAN (LSB İLK).**
-
----
-
-## 1. Düğüm Kimlikleri (Node ID Registry)
-
-| Node ID | Sembol | Düğüm Türü | Çalıştığı Donanım / Hat | Barındırdığı Birincil Servisler |
-|:---:|---|---|---|---|
-| `0x00` | `DEOS_NODE_INVALID` | Tanımsız | - | Geçersiz / Hatalı Adres |
-| `0x01` | `DEOS_NODE_TEXTUAL` | Rezerve | *(Kullanılmıyor — ICD'de rezerve)* | - |
-| `0x02` | `DEOS_NODE_GROUND_CONTROL` | Sanal / Uzak | Yer İstasyonu PC (LoRa UART) | SYSTEM (`0x00`), Telemetri |
-| `0x03` | `DEOS_NODE_MAIN_STM32` | Fiziksel Cihaz | STM32H563ZI (Araç Ana Beyni) | SYSTEM (`0x00`), CALIBRATION (`0x05`), DIAGNOSTIC (`0x06`), LIGHTING (`0x08`), Router |
-| `0x04` | `DEOS_NODE_ROS_BRIDGE` | Sanal / Köprü | RPi / Jetson / PC (Ethernet UDP) | SYSTEM (`0x00`), MOTION (`0x09`) gönderici & telemetri |
-| `0x10` | `DEOS_NODE_TRACTION` | Fiziksel ECU | STM32 Traction ECU (CAN-FD) | TRACTION (`0x01`), MOTION (`0x09`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
-| `0x11` | `DEOS_NODE_STEERING` | Fiziksel ECU | STM32 Steering ECU (CAN-FD) | STEERING (`0x02`), MOTION (`0x09`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
-| `0x12` | `DEOS_NODE_BRAKE` | Fiziksel ECU | STM32 Brake ECU (CAN-FD) | BRAKE (`0x03`), MOTION (`0x09`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
-| `0x13` | `DEOS_NODE_IMU` | Sanal / Hosted | STM32 Main Node Üzerinde Lokal (GY-85 I2C) | SENSORS (`0x07`), CALIBRATION (`0x05`), SYSTEM (`0x00`) |
-| `0x20` | `DEOS_NODE_BMS_MAIN` | Sanal / Hosted | BMS Gateway Üzerinde Lokal (20S / 72 V) | BMS (`0x04`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
-| `0x21` | `DEOS_NODE_BMS_AUX` | Sanal / Hosted | BMS Gateway Üzerinde Lokal (7S / 25.2 V) | BMS (`0x04`), SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
-| `0x30` | `DEOS_NODE_BMS_GATEWAY` | Fiziksel Cihaz | CAN Gateway Donanımı (CAN-FD + Daly CAN) | SYSTEM (`0x00`), DIAGNOSTIC (`0x06`), Classic CAN Köprüsü |
-| `0xF0` | `DEOS_NODE_DIAG_TOOL` | Sanal / Test | User USB CDC ACM / CAN-FD Teşhis Aracı | SYSTEM (`0x00`), DIAGNOSTIC (`0x06`) |
-| `0xFE` | `DEOS_NODE_CAN_BROADCAST` | Mantıksal Yayın | Yalnızca CAN-FD Omurgası | Yalnızca CAN Hattına Yayın (Boot Heartbeat, Remote E-STOP) |
-| `0xFF` | `DEOS_NODE_GLOBAL_BROADCAST`| Mantıksal Yayın | Tüm Ağ (CAN, LoRa, Ethernet, USB) | Tüm Sisteme Genel Yayın (E-STOP, State Değişimi) |
+> **Amaç:** Bu doküman, PDF ICD'leri tek tek açmadan herhangi bir gömülü, ROS 2 veya Yer İstasyonu geliştiricisinin **DEOS Protokol v2.0 (`0x20`)** altındaki tüm Düğüm ID'lerini, Mesaj Sınıflarını, Servis/Komut haritasını, bayt-seviyesi payload düzenlerini, birim ölçeklerini, derleme-zamanı API kurallarını ve abonelik mekanizmasını tek sayfadan okuyup doğrudan kod yazabilmesi için hazırlanmıştır.
+>
+> **Tek Doğruluk Kaynağı (SSOT):** `lib/deos_protocol/include/deos/deos_icd.h` & `deos_types.h`
+> **Detaylı Normatif PDF Şartnameleri:** [`docs/icd/README.md`](icd/README.md) (15 modüler ICD dokümanı)
 
 ---
 
-## 2. Ortak Servis Kimlikleri (Service IDs)
+## 1. Temel Protokol Kuralları (v2.0 Özet)
 
-| Service ID | Sembol | Fonksiyonel Alan |
-|:---:|---|---|
-| `0x00` | `DEOS_SERVICE_SYSTEM` | GET/SET_STATE, GET/SET_MODE, RESET_NODE, GET_NODE_INFO (Zorunlu), HEARTBEAT, PING/PONG, SUBSCRIBE/UNSUBSCRIBE |
-| `0x01` | `DEOS_SERVICE_TRACTION` | Çekiş durumu (`GET_STATUS 0x02`), tork tavanı (`SET_TORQUE_LIMIT 0x05`) *(0x01 & 0x04 rezerve)* |
-| `0x02` | `DEOS_SERVICE_STEERING` | Direksiyon durumu (`GET_STATUS 0x02`), mod (`SET_MODE 0x04`) *(0x01 rezerve)* |
-| `0x03` | `DEOS_SERVICE_BRAKE` | Fren durumu (`GET_STATUS 0x02`), mod, park freni, prefill *(0x01 rezerve)* |
-| `0x04` | `DEOS_SERVICE_BMS` | Paket durumu, hücre voltajları, sıcaklıklar, balans durumu |
-| `0x05` | `DEOS_SERVICE_CALIBRATION` | Kalibrasyon rutinleri (`START`/`ABORT`/`GET_STATUS`/`SAVE`/`CLEAR`) |
-| `0x06` | `DEOS_SERVICE_DIAGNOSTIC` | `GET_HEALTH (0x01)`, `GET_FAULTS (0x02)`, `CLEAR_FAULTS (0x03)`, `GET_NET_STATS (0x04)`, `FAULT_EVENT (0x05)` |
-| `0x07` | `DEOS_SERVICE_SENSORS` | IMU 9-eksen ivme/jiro/manyetometre (`IMU_DATA = 0x01`) |
-| `0x08` | `DEOS_SERVICE_LIGHTING` | Farlar, sinyaller, fren lambası (Hedef: `DEOS_NODE_MAIN_STM32`) |
-| `0x09` | `DEOS_SERVICE_MOTION` | `CMD_VEL (0x01)`, `SET_LINEAR_VEL (0x02)`, `SET_ANGULAR_VEL (0x03)`, `SET_STEERING_ANGLE (0x04)`, `SET_BRAKE (0x05)` |
+| Özellik | Değer / Kural |
+|---|---|
+| **Protokol Sürümü (`version`)** | `0x20` (v2.0 — v1.2 `0x12` ile geriye dönük uyumsuz temiz şema) |
+| **Bayt Sırası (Endianness)** | Tüm çok baytlı tamsayı ve float alanlar **Little-Endian (LE)** |
+| **Maksimum Payload** | `60 Byte` (CAN-FD 64 B − 4 B ortak başlık; Evrensel Çerçeve 9 + N ≤ 69 B) |
+| **Desen A (Tek Komut ID)** | Aynı komut kodu gelen `Message Class`'a göre anlam kazanır; `GET_` ön eki ve ayrı `PONG` komutu yoktur |
+| **Yanıt Zorunluluğu** | `REQUEST` ve unicast `COMMAND` **her zaman** `RESPONSE` döner (Byte 0 = `deos_result_t`). `SETPOINT`, `EVENT`, `STATUS`, `RESPONSE` **asla** yanıt dönmez |
+| **Derleme-Zamanı Koruma** | Uygulamalar `deos_register_telemetry_handler()` / `deos_register_command_handler()` kullanır; `REQUEST`/unicast `COMMAND` yanıtları çekirdek (`deos_core`) tarafından otomatik gönderilir |
+| **Otomatik `ON_CHANGE`** | `SUBSCRIBE(period_ms = 0xFFFF)`: Çekirdek her 50 ms'de telemetri üreticisini çağırıp FNV-1a 32-bit hash karşılaştırır; veri değiştiğinde otomatik `STATUS` basar (uygulama ekstra kod yazmaz) |
+| **Ağ Taşıyıcıları** | CAN-FD (`0x01`, 500k/2M BRS), USB CDC (`0x02`), Ethernet Connected-UDP (`0x03`, `192.168.1.10:5001 <-> 192.168.1.20:5001`), LoRa UART (`0x04`, `0xAA 0x55` + CRC16) |
 
 ---
 
-## 3. Taşıma Ortamları, Portlar ve Parametreler (`deos_transport_t`)
+## 2. Çerçeve Anatomisi
 
+### 2.1. 29-Bit CAN-FD Extended Identifier
+```text
+Bit  28..26  | 25..22        | 21..16     | 15..8       | 7..0
+     Priority| Message Class | Service ID | Destination | Source
+     (3 bit) | (4 bit: 0..5) | (6b: 0..A) | (8 bit)     | (8 bit)
 ```
-[ROS 2 Otonom / RPi]        [Yer İstasyonu / GUI]        [Teşhis / Web Serial]
-     │ Connected-UDP 5001          │ LoRa (115200 Baud)         │ User USB CDC ACM
-     ▼ (0x02)                      ▼ (0x03)                     ▼ (0x04 + Traffic Mirror)
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                          DEOS_NODE_MAIN_STM32 (0x03)                        │
-│                           Merkezi Ağ Yönlendirici                           │
-└──────────────────────────────────────┬──────────────────────────────────────┘
-                                       │ CAN-FD 500k / 2M BRS (0x01)
-        ┌──────────────────────┬───────┴────────┬──────────────────────┐
-        ▼                      ▼                ▼                      ▼
- [Traction 0x10]        [Steering 0x11]   [Brake 0x12]        [BMS Gateway 0x30]
-                                                               (BMS_MAIN 0x20, AUX 0x21)
-```
+CAN-FD Veri Alanı: `[0: Version=0x20] [1: Seq] [2: Cmd] [3: Len (0..60)] [4..3+Len: Payload]` (DLC 0..8, 12, 16, 20, 24, 32, 48, 64 B yuvarlanır, fazlası `0x00`).
 
-| ID | Ortam | Protokol / Fiziksel | Port / Parametre | Çerçeveleme (Framing) Kuralı |
-|:---:|---|---|---|---|
-| `0x01` | **Araç İçi Omurga (`CAN_FD`)** | CAN-FD Fiziksel Katman | 500 kbps Nominal / 2 Mbps Data (BRS) | 29-bit Extended CAN ID + 4B Common Header + N Byte Payload |
-| `0x02` | **ROS 2 Köprüsü (`ETH_ROS_BRIDGE`)** | Ethernet Connected-UDP (`CONFIG_NET_TCP=n`) | `192.168.1.10:5001 <-> 192.168.1.20:5001` | `[1B Length] [9+N Universal Frame]` *(SO_SNDTIMEO=50 ms)* |
-| `0x03` | **Yer Kontrolü (`UART_LORA`)** | LoRa / UART Seri Port | 115200 Baud, Kanal 23, 2.4 kbps | `[0xAA 0x55] [Flag] [Len] [9+N Universal Frame] [CRC16_LE]` |
-| `0x04` | **Teşhis & Aynalama (`USB_CDC`)** | User USB CDC ACM (PA11/PA12) | 115200 / USB Full-Speed (Mirror Tap) | `[0xAA 0x55] [Flag] [Len] [9+N Universal Frame] [CRC16_LE]` |
+### 2.2. Evrensel Çerçeve (9 + N Byte — Ethernet UDP & LoRa)
+```text
+[0: dst] [1: src] [2: prio] [3: ver=0x20] [4: class] [5: svc] [6: cmd] [7: seq] [8: len] [9..8+len: payload]
+```
+* **Ethernet UDP (Port 5001):** `[1 B FrameLen (9+N)] + [Universal Frame (9+N B)]`
+* **LoRa UART (115200 baud):** `[0xAA] [0x55] [Flag] [Len (9+N)] [Universal Frame (9+N B)] [CRC16-CCITT LE (2 B)]`
 
 ---
 
-## 4. Standart DEOS Paket Anatomisi
+## 3. Sabit Kayıt Defterleri (Registries)
 
-### 9 Baytlık Evrensel Başlık (Universal Frame Header)
-Tüm medya katmanlarında (`UDP`, `USB_CDC`, `LoRa`) taşınan standart çekirdek başlıktır (`deos_frame.h`):
+### 3.1. Mesaj Sınıfları (`deos_message_class_t` — 6 Sıfır-İstisna Sınıf)
+| ID | Sembol | Yön / Kullanım | Yanıt (`RESPONSE`) |
+|---|---|---|---|
+| `0x0` | `DEOS_CLASS_SETPOINT` | 20–50 Hz sürekli sürüş/hareket referansları | **ASLA** |
+| `0x1` | `DEOS_CLASS_COMMAND` | Ayrık durum/aksiyon/parametre yazma komutları | **Unicast: ZORUNLU** / Broadcast: Sessiz |
+| `0x2` | `DEOS_CLASS_EVENT` | İstenmeksizin itilen asenkron olay/arıza bildirimi | **ASLA** |
+| `0x3` | `DEOS_CLASS_STATUS` | Periyodik veya `ON_CHANGE` ham telemetri yayını (`result_code` yok) | **ASLA** |
+| `0x4` | `DEOS_CLASS_REQUEST` | Sorgu / okuma / abonelik isteği | **Unicast: ZORUNLU** / Broadcast: Yoksay |
+| `0x5` | `DEOS_CLASS_RESPONSE` | `REQUEST` veya unicast `COMMAND` cevabı (`Byte 0 = deos_result_t`) | **ASLA** |
 
-```
- Byte 0      Byte 1      Byte 2      Byte 3      Byte 4      Byte 5      Byte 6      Byte 7      Byte 8
-┌───────────┬───────────┬───────────┬───────────┬───────────┬───────────┬───────────┬───────────┬───────────┐
-│ Dest Node │ Src Node  │ Priority  │ Version   │ Class     │ Service   │ Command   │ Sequence  │ Length N  │
-│ (1 Byte)  │ (1 Byte)  │ (1 Byte)  │ (0x12)    │ (1 Byte)  │ (1 Byte)  │ (1 Byte)  │ (0-255)   │ (0-60)    │
-└───────────┴───────────┴───────────┴───────────┴───────────┴───────────┴───────────┴───────────┴───────────┘
-```
+### 3.2. Öncelikler (`deos_priority_t`)
+`0`: `EMERGENCY` · `1`: `CRITICAL_CONTROL` · `2`: `CONTROL` · `3`: `STATUS` · `4`: `SERVICE` · `5`: `NETWORK` · `6`: `LOW` · `7`: `BACKGROUND`
 
-* **Öncelik Seviyeleri (Priority):**
-  * `0x00`: `EMERGENCY` | `0x01`: `CRITICAL_CONTROL` | `0x02`: `CONTROL` | `0x03`: `STATUS` | `0x04`: `CONFIG` | `0x05`: `NETWORK` | `0x06`: `LOW` | `0x07`: `BACKGROUND`
-* **Mesaj Sınıfları (Class):**
-  * `0x0`: `SAFETY` | `0x1`: `COMMAND` | `0x2`: `STATUS` | `0x3`: `EVENT` | `0x4`: `REQUEST` | `0x5`: `RESPONSE` | `0x6`: `CONFIG` | `0x7`: `NETWORK`
+### 3.3. Düğüm Adresleri (`deos_node_id_t` — Sıkıştırılmış v2.0)
+| ID | Sembol | Rol / Barındırma |
+|---|---|---|
+| `0x00` | `DEOS_NODE_INVALID` | Geçersiz adres |
+| `0x01` | `DEOS_NODE_MAIN_STM32` | Ana Araç Kontrolcüsü (VCU, Router, State Authority, Lighting) |
+| `0x02` | `DEOS_NODE_GROUND_CONTROL` | Yer Kontrol İstasyonu (LoRa UART) |
+| `0x03` | `DEOS_NODE_ROS_BRIDGE` | Otonom Sürüş Köprüsü (Ethernet Connected-UDP Port 5001) |
+| `0x10` | `DEOS_NODE_TRACTION` | Tahrik / İnvertör ECU |
+| `0x11` | `DEOS_NODE_STEERING` | Direksiyon ECU |
+| `0x12` | `DEOS_NODE_BRAKE` | Fren ECU |
+| `0x13` | `DEOS_NODE_IMU` | 9-DOF IMU (GY-85 — `MAIN_STM32` üzerinde hosted sanal düğüm) |
+| `0x20` | `DEOS_NODE_BMS_MAIN` | Ana Batarya (20S — `BMS_GATEWAY` üzerinde hosted) |
+| `0x21` | `DEOS_NODE_BMS_AUX` | Yardımcı 24V Batarya (7S — `BMS_GATEWAY` üzerinde hosted) |
+| `0x22` | `DEOS_NODE_BMS_GATEWAY` | Classic CAN ↔ CAN-FD BMS Ağ Geçidi |
+| `0xF0` | `DEOS_NODE_DIAG_TOOL` | Teşhis / Servis Aracı (User USB CDC ACM) |
+| `0xFE` | `DEOS_NODE_CAN_BROADCAST` | Sadece CAN-FD Hattı Yayını (`MOTION/CMD_VEL`, `HEARTBEAT`) |
+| `0xFF` | `DEOS_NODE_GLOBAL_BROADCAST` | Tüm Taşıyıcılara Genel Yayın (E-STOP, Global `STATE`) |
+
+### 3.4. Durumlar (`deos_state_t`), Modlar (`deos_mode_t`) ve Sonuç Kodları (`deos_result_t`)
+* **State:** `0x00 INIT` · `0x01 STANDBY` · `0x02 READY` · `0x03 ACTIVE` · `0x04 CALIBRATING` · `0x05 SAFE` · `0x06 FAULT` · `0xFF UNKNOWN`
+* **Mode:** `0x00 MANUAL` (açılış varsayılanı) · `0x01 AUTONOMOUS` · `0x02 SERVICE` · `0x03 TEST` · `0xFF UNKNOWN`
+* **Result:** `0x00 SUCCESS` · `0x01 UNSUPPORTED` · `0x02 INVALID_PARAMETER` · `0x03 OUT_OF_RANGE` · `0x04 NOT_ALLOWED` · `0x05 BUSY` · `0x06 NOT_READY` · `0x07 INTERNAL_ERROR`
 
 ---
 
-## 5. Mühendislik Birimleri ve Standart Ölçekleme (Units & Scaling)
+## 4. Servis ve Komut Hızlı Kataloğu (`0x00` – `0x0A`)
 
-Takımlar arasında birim karmaşasını (örn: radyan mı derece mi, m/s mi km/h mı) önlemek için **tüm sistemde uygulanan kesin kurallar**:
+### `0x00` — `DEOS_SERVICE_SYSTEM` (Platform)
+| Cmd | Sembol | Sınıf | Payload (Gelen → Dönen / Yayın) |
+|---|---|---|---|
+| `0x01` | `DEOS_CMD_SYSTEM_STATE` | `REQUEST` / `COMMAND` / `STATUS` | `REQ`: 0 B → `RESP`: `[res, u8 state]` · `CMD`: `[u8 target_state]` → `RESP`: `[res, u8 actual_state]` |
+| `0x02` | `DEOS_CMD_SYSTEM_MODE` | `REQUEST` / `COMMAND` / `STATUS` | `REQ`: 0 B → `RESP`: `[res, u8 mode]` · `CMD`: `[u8 target_mode]` → `RESP`: `[res, u8 actual_mode]` |
+| `0x03` | `DEOS_CMD_SYSTEM_NODE_INFO` | `REQUEST` | `REQ`: 0 B → `RESP`: `[res, 20 B]` (`u8 node_id, ver, fw_maj, fw_min, fw_patch, hw_rev, u16 rsv, u32 uptime_ms, u32 cap_flags, u32 boot_reason`) |
+| `0x04` | `DEOS_CMD_SYSTEM_HEARTBEAT` | `STATUS` / `REQUEST` | `STATUS`: 1 B `[u8 current_state]` (1 Hz veya abonelik ile) |
+| `0x05` | `DEOS_CMD_SYSTEM_PING` | `REQUEST` | `REQ`: 4 B `[u32 ping_id]` → `RESP`: 5 B `[res, u32 ping_id]` |
+| `0x06` | `DEOS_CMD_SYSTEM_SUBSCRIBE` | `REQUEST` | `REQ`: 6 B `[u8 svc, u8 cmd, u16 period_ms (0xFFFF=ON_CHANGE), u16 timeout_ms]` → `RESP`: 5 B `[res, u8 svc, u8 cmd, u16 granted_period_ms]` |
+| `0x07` | `DEOS_CMD_SYSTEM_UNSUBSCRIBE` | `REQUEST` | `REQ`: 2 B `[u8 svc, u8 cmd]` → `RESP`: 1 B `[res]` |
 
-| Sinyal Adı | Veri Tipi | Birim | Çarpan / Ölçek | Örnek Ham Değer | Gerçek Fiziksel Değer |
-|---|---|:---:|:---:|:---:|:---:|
-| **Doğrusal Hız (`linear_x` / Traction)** | `int16_t` | m/s | `0.001` ($10^{-3}$) | `+5000` / `-1500` | $+5.000\text{ m/s}$ / $-1.500\text{ m/s}$ (geri) |
-| **Açısal Hız (`angular_z` / Yaw)** | `int16_t` | rad/s | `0.001` ($10^{-3}$) | `+600` / `-450` | $+0.600\text{ rad/s}$ (sol) / $-0.450\text{ rad/s}$ |
-| **Hedef / Mevcut İvme** | `int16_t` | m/s² | `0.01` ($10^{-2}$) | `150` | $1.50\text{ m/s}^2$ |
-| **Direksiyon Açısı** | `int16_t` | Derece (°) | `0.01` ($10^{-2}$) | `+1500` / `-1500` | $+15.00^\circ$ / $-15.00^\circ$ |
-| **Tork / Gaz Talebi** | `uint16_t` | % | `0.01` ($10^{-2}$) | `10000` | $100.00\%$ |
-| **Fren Talebi** | `uint16_t` | % | `0.01` ($10^{-2}$) | `5000` | $50.00\%$ |
-| **Batarya Paketi Voltajı** | `uint16_t` | Volt (V) | `0.01` ($10^{-2}$) | `7200` | $72.00\text{ V}$ |
-| **Hücre Voltajı** | `uint16_t` | mV | `1.0` | `3650` | $3.650\text{ V}$ |
-| **Batarya Akımı** | `int16_t` | Amper (A) | `0.1` ($10^{-1}$) | `+350` / `-120` | $+35.0\text{ A}$ / $-12.0\text{ A}$ |
-| **BMS Sıcaklığı** | `int16_t` | °C | `0.1` ($10^{-1}$) | `385` | $38.5^\circ\text{C}$ |
-| **IMU İvme ($X, Y, Z$)** | `int16_t` | m/s² | `0.01` ($10^{-2}$) | `981` | $9.81\text{ m/s}^2$ |
-| **IMU Açısal Hız ($X, Y, Z$)** | `int16_t` | °/s | `0.01` ($10^{-2}$) | `250` | $2.50^\circ\text{/s}$ |
+### `0x01` — `DEOS_SERVICE_DIAGNOSTIC` (Platform)
+| Cmd | Sembol | Sınıf | Payload |
+|---|---|---|---|
+| `0x01` | `DEOS_CMD_DIAG_FAULTS` | `REQUEST` | `REQ`: 0 B → `RESP` akışı (100 ms aralıklı 10 B kayıtlar + `fault_id=0x0000` EOF): `[u16 fault_id, u8 sev, u8 state, u16 count, u32 last_ms]` |
+| `0x02` | `DEOS_CMD_DIAG_CLEAR_FAULTS` | `COMMAND` | `CMD`: 0 B (tümü) veya 2 B `[u16 fault_id]` → `RESP`: `[res]` |
+| `0x03` | `DEOS_CMD_DIAG_NET_STATS` | `REQUEST` | `REQ`: 0 B (`0xFF`=tümü) veya 1 B `[u8 trp_id]` → `RESP`: `[res, 30 B]` (`u8 trp_id, u8 link_up, u32 tx_ok, tx_drop, rx_ok, rx_drop, crc_err, bus_err, u32 uptime_ms`) |
+| `0x04` | `DEOS_CMD_DIAG_FAULT_EVENT` | `EVENT` | 10 B (EOF yok) — yeni `ERROR`/`CRITICAL` arızada `DEOS_VEHICLE_FAULT_EVENT_TARGETS` hedeflerine otomatik tek paket |
+
+> **Global Fault ID Blokları (`deos_fault_id_t`):** `0x0001..00BF` Core/Transport/Supervisor · `0x0100+` Traction · `0x0200+` Steering · `0x0300+` Brake · `0x0400+` BMS · `0x0500+` BMS Gateway · `0x0600+` IMU · `0x0700+` Lighting · `0x0800+` Calibration.
+
+### `0x02` — `DEOS_SERVICE_CALIBRATION` (Platform)
+| Cmd | Sembol | Sınıf | Payload |
+|---|---|---|---|
+| `0x01` | `DEOS_CMD_CAL_STATUS` | `REQUEST` / `STATUS` | 8 B: `[u8 cal_state, u8 routine_id, u8 progress_pct, u8 step_id, u16 last_fault_id, u16 valid_mask]` |
+| `0x02` | `DEOS_CMD_CAL_START` | `COMMAND` | 8 B: `[u8 routine_id, u8 flags (b0:AUTO_SAVE, b1:DRY_RUN), u16 timeout_s, i32 arg0]` → `RESP [res]` |
+| `0x03` | `DEOS_CMD_CAL_ABORT` | `COMMAND` | 0 B → `RESP [res]` |
+| `0x04` | `DEOS_CMD_CAL_SAVE_RESULT` | `COMMAND` | 1 B `[u8 routine_id]` → `RESP [res]` |
+| `0x05` | `DEOS_CMD_CAL_CLEAR_RESULT` | `COMMAND` | 1 B `[u8 routine_id (0x00=all)]` → `RESP [res]` |
+
+*Rutin ID'leri:* `0x00 ALL_AUTO` · `0x10 THROTTLE_ZERO` · `0x11 WHEEL_CIRCUM` · `0x20 STEERING_ZERO_CENTER` · `0x21 STEERING_ENDSTOPS` · `0x30 BRAKE_TARE` · `0x31 BRAKE_KISS_POINT` · `0x32 BRAKE_FULL` · `0x40 IMU_STATIC_BIAS` · `0x41 IMU_MAG_HARD_IRON`.
+
+### `0x03` — `DEOS_SERVICE_PARAMETERS` (Platform — Uzaktan Ayar Servisi)
+| Cmd | Sembol | Sınıf | Payload |
+|---|---|---|---|
+| `0x01` | `DEOS_CMD_PARAM_READ` | `REQUEST` | `REQ`: 2 B `[u16 param_id]` → `RESP`: `[res, u16 param_id, value (1..8 B LE)]` |
+| `0x02` | `DEOS_CMD_PARAM_WRITE` | `COMMAND` | `CMD`: `[u16 param_id, value (1..8 B LE)]` → `RESP [res]` (RAM'e yazar) |
+| `0x03` | `DEOS_CMD_PARAM_SAVE` | `COMMAND` | `CMD`: 0 B → `RESP [res]` (RAM → Flash/NVS kalıcı kayıt) |
+| `0x04` | `DEOS_CMD_PARAM_RESTORE_DEFAULTS` | `COMMAND` | `CMD`: 0 B → `RESP [res]` (NVS sil + fabrika varsayılanları) |
+
+### `0x04` — `DEOS_SERVICE_MOTION` (Sürüş Referans Akışı — `DEOS_CLASS_SETPOINT`, Yanıtsız)
+| Cmd | Sembol | Boyut | Bayt Düzeni & Birimler (Little-Endian) |
+|---|---|---|---|
+| `0x01` | `DEOS_CMD_MOTION_CMD_VEL` | 4 B | `i16 linear_x` (`0.001 m/s`, +ileri), `i16 angular_z` (`0.001 rad/s`, +sol) |
+| `0x02` | `DEOS_CMD_MOTION_LINEAR_VEL` | 4 B | `i16 linear_x` (`0.001 m/s`), `i16 target_accel` (`0.01 m/s²`) |
+| `0x03` | `DEOS_CMD_MOTION_ANGULAR_VEL` | 2 B | `i16 angular_z` (`0.001 rad/s`, +sol) |
+| `0x04` | `DEOS_CMD_MOTION_STEERING_ANGLE` | 4 B | `i16 target_angle` (`0.01 deg`, +sol), `u16 target_angular_velocity` (`0.01 deg/s`) |
+| `0x05` | `DEOS_CMD_MOTION_BRAKE` | 4 B | `u16 target_brake_demand` (`0.01 %`, 0..10000), `i16 target_deceleration` (`0.01 m/s²`) |
+
+### `0x05` — `DEOS_SERVICE_TRACTION` (Hedef: `0x10`)
+| Cmd | Sembol | Sınıf | Payload |
+|---|---|---|---|
+| `0x01` | `DEOS_CMD_TRACTION_STATUS` | `REQUEST`/`STATUS` | 10 B: `i16 current_speed` (`0.001 m/s`), `i16 motor_current` (`0.1 A`, +sürüş/-regen), `i16 inverter_temp` (`0.1 °C`), `i16 motor_temp` (`0.1 °C`), `u8 flags` (`b0:SLIP, b1:REGEN, b2:TORQUE_LIM`), `u8 torque_limit_pct` (`0..100%`) |
+| `0x02` | `DEOS_CMD_TRACTION_SET_TORQUE_LIMIT` | `COMMAND` | 2 B: `u16 torque_limit` (`0.01 %`, 0..10000) → `RESP [res]` |
+
+### `0x06` — `DEOS_SERVICE_STEERING` (Hedef: `0x11`)
+| Cmd | Sembol | Sınıf | Payload |
+|---|---|---|---|
+| `0x01` | `DEOS_CMD_STEERING_STATUS` | `REQUEST`/`STATUS` | 9 B: `i16 current_angle` (`0.01 deg`, +sol), `i16 motor_current` (`0.1 A`), `i16 motor_temp` (`0.1 °C`), `i16 chassis_yaw_rate` (`0.01 deg/s`), `u8 flags` (`b0:TRACKING, b1:HOMED, b2:HALL_ACTIVE, b3:CONFIGURED`) |
+
+### `0x07` — `DEOS_SERVICE_BRAKE` (Hedef: `0x12`)
+| Cmd | Sembol | Sınıf | Payload |
+|---|---|---|---|
+| `0x01` | `DEOS_CMD_BRAKE_STATUS` | `REQUEST`/`STATUS` | 9 B: `u16 current_position` (`0.01 mm`), `u16 actuator_force` (`1 N`), `i16 motor_current` (`0.1 A`), `i16 chassis_longitudinal_accel` (`0.01 m/s²`), `u8 flags` (`b0:ACTIVE, b1:PARK_ENGAGED`) |
+| `0x02` | `DEOS_CMD_BRAKE_SET_PARK` | `COMMAND` | 1 B: `u8 target_park_brake` (`0: Release, 1: Engage`) → `RESP [res]` |
+
+### `0x08` — `DEOS_SERVICE_BMS` (Hedef: `0x20` Main / `0x21` Aux — Batched CAN-FD)
+| Cmd | Sembol | Sınıf | Payload |
+|---|---|---|---|
+| `0x01` | `DEOS_CMD_BMS_STATUS` | `REQUEST`/`STATUS` | 16 B: `u16 pack_v` (`0.01 V`), `i16 pack_i` (`0.1 A`), `u16 soc` (`0.01%`), `i16 temp` (`0.1 °C`), `u16 min_cell_mv`, `u16 max_cell_mv`, `u16 nom_v` (`0.01 V`), `u8 cell_cnt`, `u8 temp_cnt` |
+| `0x02` | `DEOS_CMD_BMS_CELL_VOLTAGES` | `REQUEST`/`STATUS` | `2 + 2K` B ($K \le 28$): `[u8 start_idx (1-based), u8 count, u16 mV[K]]` |
+| `0x03` | `DEOS_CMD_BMS_TEMPERATURES` | `REQUEST`/`STATUS` | `2 + 2K` B ($K \le 28$): `[u8 start_idx (1-based), u8 count, i16 dC[K] (0.1 °C)]` |
+| `0x04` | `DEOS_CMD_BMS_BALANCING` | `REQUEST`/`STATUS` | 5 B: `[u8 cell_count, u32 balancing_mask]` (`bit i` = `(i+1).` hücre aktif) |
+
+### `0x09` — `DEOS_SERVICE_IMU` (Hedef: `0x13` — Hosted on `MAIN_STM32`)
+| Cmd | Sembol | Sınıf | Payload |
+|---|---|---|---|
+| `0x01` | `DEOS_CMD_IMU_ALL_DATA` | `REQUEST`/`STATUS` | 18 B: `i16 accel[3]` (`0.01 m/s²`), `i16 gyro[3]` (`0.01 deg/s`), `i16 mag[3]` (`0.1 µT`) |
+| `0x02` | `DEOS_CMD_IMU_ACCEL` | `REQUEST`/`STATUS` | 6 B: `i16 x, y, z` (`0.01 m/s²`) |
+| `0x03` | `DEOS_CMD_IMU_GYRO` | `REQUEST`/`STATUS` | 6 B: `i16 x, y, z` (`0.01 deg/s`) |
+| `0x04` | `DEOS_CMD_IMU_MAG` | `REQUEST`/`STATUS` | 6 B: `i16 x, y, z` (`0.1 µT`) |
+
+### `0x0A` — `DEOS_SERVICE_LIGHTING` (Hedef: `0x01` `MAIN_STM32`)
+| Cmd | Sembol | Sınıf | Payload |
+|---|---|---|---|
+| `0x01` | `DEOS_CMD_LIGHTING_STATUS` | `REQUEST`/`STATUS` | 6 B: `[u8 headlight, brake, turn_l, turn_r, hazard, fault_flags]` (`0:OFF, 1:ON, 2:BLINK, 3:FAULT`) |
+| `0x02` | `DEOS_CMD_LIGHTING_SET_LIGHT` | `COMMAND` | `CMD`: 2 B `[u8 light_id (01:HEAD, 02:BRAKE, 03:LEFT, 04:RIGHT, 05:HAZARD, FF:ALL), u8 state (0/1)]` → `RESP`: `[res, 6 B status]` |
 
 ---
 
-## 6. Kritik Sistem & Mimari Kuralları (Golden Rules)
+## 5. Geliştirici İçin `deos_core` Handler Kullanım Şablonu
 
-1. **Split Horizon & Re-Broadcast Koruması:**
-   * STM32 Router, bir arayüzden (örn. LoRa) aldığı paketi **asla aynı arayüze geri basmaz**; ayrıca harici `GLOBAL_BROADCAST` içinde yerel handler'ların aynı `(service, command)` için ürettiği senkron re-broadcast yankılarını otomatik engeller (`DEOS_FAULT_ROUTER_LOOPBACK_DETECTED`).
-   * *Test Tuzağı:* Yer İstasyonundan (`0x02`) ağ testi yaparken hedef adrese `0x02` yazmayın; test için `DEOS_NODE_MAIN_STM32` (`0x03`) hedefine PING atın.
-2. **Broadcast Kullanımı:**
-   * **`0xFE` (`DEOS_NODE_CAN_BROADCAST`):** Ham `/cmd_vel` hareket yayını (`DEOS_SERVICE_MOTION / CMD_VEL`), açılış `STANDBY` heartbeat duyurusu ve uzak E-STOP CAN güvencesi için kullanılır (LoRa'ya çıkmaz).
-   * **`0xFF` (`DEOS_NODE_GLOBAL_BROADCAST`):** Acil `SAFE`/`FAULT` ve sistem geneli `SET_STATE` senkronizasyonu içindir.
-3. **Zorunlu `GET_NODE_INFO` & `GET_NET_STATS`:**
-   * Her birincil, hosted ve harici düğüm unicast `GET_NODE_INFO (0x06)` yanıtlamak zorundadır.
-   * Tüm `deos_core` düğümleri `DIAGNOSTIC / GET_NET_STATS (0x04)` ile kayıtlı hatlarının RX/TX/drop/CRC sayaçlarını 30 B Little-Endian yanıtla verir (kayıtlı olmayan hatlar için fault üretmeden `DEOS_RESULT_UNSUPPORTED` döner).
-4. **Aydınlatma (Lighting) Servis Rolü:**
-   * Araçta bağımsız bir "Lighting ECU" yoktur; `DEOS_SERVICE_LIGHTING (0x08)` komutları `DEOS_NODE_MAIN_STM32 (0x03)` hedefine gönderilir.
-5. **Dinamik Hat Boyutu (Airtime Tasarrufu):**
-   * Hat üzerinde asla boş baytlar basılmaz; daima **`9 + payload_len`** baytlık Universal Frame aktarılır.
+```c
+/* 1) Telemetri (REQUEST + SUBSCRIBE + otomatik FNV-1a ON_CHANGE tek fonksiyonda!) */
+static deos_result_t on_my_status(const deos_message_t *req,
+                                  uint8_t *out_buf, uint8_t *out_len, void *ctx) {
+    /* Sadece ham payload doldurulur; REQUEST gelirse core [res, payload] RESPONSE doner,
+       SUBSCRIBE / ON_CHANGE tetiklenirse core ham STATUS basar! */
+    *out_len = sizeof(my_status);
+    memcpy(out_buf, &my_status, sizeof(my_status));
+    return DEOS_RESULT_SUCCESS;
+}
+
+/* 2) Ayrık Komut (COMMAND — unicast RESPONSE zorunluluğu derleme zamanında garanti) */
+static deos_result_t on_my_cmd(const deos_message_t *cmd,
+                               uint8_t *out_buf, uint8_t *out_len, void *ctx) {
+    if (cmd->payload_len < 1U) return DEOS_RESULT_INVALID_PARAMETER;
+    *out_len = 0U; /* Ek yanıt gövdesi yoksa 0; core [DEOS_RESULT_SUCCESS] döner */
+    return DEOS_RESULT_SUCCESS;
+}
+
+/* 3) Kayıt */
+deos_register_telemetry_handler(DEOS_SERVICE_TRACTION, DEOS_CMD_TRACTION_STATUS, on_my_status, NULL);
+deos_register_command_handler(DEOS_SERVICE_TRACTION, DEOS_CMD_TRACTION_SET_TORQUE_LIMIT, on_my_cmd, NULL);
+deos_register_handler(DEOS_SERVICE_MOTION, DEOS_CMD_MOTION_CMD_VEL, on_cmd_vel_setpoint); /* Yanıtsız SETPOINT */
+```

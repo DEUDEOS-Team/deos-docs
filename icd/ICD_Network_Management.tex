@@ -1,693 +1,76 @@
-
 \documentclass[a4paper,10pt]{article}
-
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage{geometry}
-\usepackage{booktabs}
-\usepackage{array}
-\usepackage{tabularx}
-\usepackage{longtable}
-\usepackage{listings}
-\usepackage{xcolor}
-\usepackage[hidelinks]{hyperref}
-\usepackage{amsmath}
-
-% Türkçe babel paketinin "=" karakterini listings seçeneklerinde etkilemesini engeller
-
-\geometry{
-    a4paper,
-    top=1.8cm,
-    bottom=1.8cm,
-    left=1.8cm,
-    right=1.8cm
-}
-
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{5pt}
-\renewcommand{\arraystretch}{1.18}
-
-
-\lstdefinestyle{cstyle}{
-    language={[ANSI]C},
-    basicstyle=\ttfamily\small,
-    keywordstyle=\bfseries,
-    commentstyle=\itshape,
-    numbers=left,
-    numberstyle=\tiny,
-    numbersep=7pt,
-    frame=single,
-    breaklines=true,
-    showstringspaces=false,
-    tabsize=4
-}
-
-\newcommand{\hex}[1]{\texttt{0x#1}}
-\newcommand{\code}[1]{\texttt{#1}}
-
-\title{\textbf{DEOS Network \& System Management ICD}\\
-\large Sürüm 1.6 -- SYSTEM Servisi, Ağ Yönetimi, Düğüm Bilgisi, Abonelik ve Ağ İstatistikleri}
-\author{\textbf{Emir Arkalı} (\href{mailto:emirarkali07@gmail.com}{emirarkali07@gmail.com})\\DEOS -- Dokuz Eylül Otonom Sistemler}
-\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 20 Aralık 2026}
+\input{deos_icd_style.tex}
 
 \begin{document}
-\maketitle
+\deosdocsetup{DOC-ICD-NET-003}{DEOS Network Management \& Subscription ICD}{\code{DEOS\_SERVICE\_SYSTEM} (\hex{00}), Otomatik \code{ON\_CHANGE} Abonelik Motoru ve \code{NET\_STATS}}
+
+\section{Ama\c{c} ve Kapsam}
+Bu dok\"uman, ara\c{c} a\u{g}\i ndaki t\"um mant\i ksal d\"u\u{g}\"umlerin ya\c{s}am d\"ong\"us\"u, ke\c{s}if (\code{NODE\_INFO}), canl\i l\i k takibi (\code{HEARTBEAT}), ba\u{g}lant\i\ do\u{g}rulama (\code{PING}), abonelik motoru (\code{SUBSCRIBE}/\code{UNSUBSCRIBE}) ve hat bazl\i\ a\u{g} istatistikleri (\code{NET\_STATS}) kurallar\i n\i\ tan\i mlar.
+
+\section{\code{DEOS\_SERVICE\_SYSTEM} (\hex{00}) Komut Katalo\u{g}u}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c l c Y Y}
+\toprule
+\tblhead \textbf{Cmd} & \textbf{Sembol} & \textbf{S\i n\i f} & \textbf{\.{I}stek / G\"onderim Payload} & \textbf{Yan\i t / Yay\i n Payload} \\
+\midrule
+\hex{01} & \code{DEOS\_CMD\_SYSTEM\_STATE} & \code{REQUEST} / \code{COMMAND} & Oku: 0 B \textbar\ Yaz: \code{uint8 state} & \code{[result(1B), current\_state(1B)]} \\
+\hex{02} & \code{DEOS\_CMD\_SYSTEM\_MODE} & \code{REQUEST} / \code{COMMAND} & Oku: 0 B \textbar\ Yaz: \code{uint8 mode} & \code{[result(1B), current\_mode(1B)]} \\
+\hex{03} & \code{DEOS\_CMD\_SYSTEM\_NODE\_INFO} & \code{REQUEST} (unicast) & 0 B & 20 B \code{deos\_node\_info\_payload} \\
+\hex{04} & \code{DEOS\_CMD\_SYSTEM\_HEARTBEAT} & \code{STATUS} (prio \code{NETWORK}) & -- & 1 B \code{uint8 current\_state} \\
+\hex{05} & \code{DEOS\_CMD\_SYSTEM\_PING} & \code{REQUEST} (unicast) & 4 B \code{uint32 ping\_id} (LE) & 5 B \code{[result=0x00, ping\_id(4B)]} (\code{RESPONSE}) \\
+\hex{06} & \code{DEOS\_CMD\_SYSTEM\_SUBSCRIBE} & \code{REQUEST} (unicast) & 6 B \code{svc, cmd, interval\_ms, ttl\_s} & 5 B \code{result, svc, cmd, actual\_ms} \\
+\hex{07} & \code{DEOS\_CMD\_SYSTEM\_UNSUBSCRIBE} & \code{REQUEST} (unicast) & 2 B \code{svc(u8), cmd(u8)} & 1 B \code{result(u8)} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\deosnote{Desen A \code{PING} Kural\i}{Ayr\i\ \code{PONG} komutu kald\i r\i lm\i \c{s}t\i r. \code{REQUEST / SYSTEM / PING (0x05)} paketine hedef d\"u\u{g}\"um \code{RESPONSE / SYSTEM / PING (0x05)} ile 5 bayt \code{[0x00, ping\_id\_le32]} d\"oner. Broadcast \code{PING} sessizce yoksay\i l\i r.}
+
+\section{\code{NODE\_INFO} (\hex{03}) Zorunlu Kimlik ve Yetenek Paketi (20 Bayt)}
+Sistemdeki t\"um birincil ve hosted d\"u\u{g}\"umler unicast \code{REQUEST / SYSTEM / NODE\_INFO} iste\u{g}ine \code{deos\_set\_node\_info[\_for\_node]()} ile doldurulmu\c{s} a\c{s}a\u{g}\i daki 20 baytl\i k yap\i yla yan\i t verir:
 
 \begin{center}
 \small
-\begin{tabularx}{\textwidth}{ll lX}
+\begin{tabularx}{\textwidth}{c c l Y}
 \toprule
-\textbf{Doküman Tipi:} & Interface Control Document (ICD) & \textbf{Doküman Kodu:} & \code{DOC-ICD-NET-003} \\
-\textbf{Doküman Sürümü:} & Sürüm 1.6 & \textbf{Protokol Sürümü:} & v1.2 (\hex{12}) -- Medya Bağımsız \\
-\textbf{Yazar:} & Emir Arkalı (\texttt{emirarkali07@gmail.com}) & \textbf{Son Değiştiren:} & Emir Arkalı \\
-\textbf{İlk Yayın Tarihi:} & 28 Eylül 2026 & \textbf{Son Revizyon Tarihi:} & 20 Aralık 2026 \\
-\textbf{Durum:} & Yürürlükte / Onaylandı & \textbf{Taşıma / Kapsam:} & SYSTEM Servisi (\hex{00}), PING/PONG, Node Info, Abonelik \& Ağ İstatistikleri (\code{GET\_NET\_STATS}) \\
+\tblhead \textbf{Offset} & \textbf{Boyut} & \textbf{Alan} & \textbf{A\c{c}\i klama} \\
+\midrule
+0 & 1 B & \code{result\_code} & \code{DEOS\_RESULT\_SUCCESS} (\hex{00}) \\
+1 & 1 B & \code{node\_id} & Yan\i t\i\ veren mant\i ksal d\"u\u{g}\"um kimli\u{g}i \\
+2 & 1 B & \code{hw\_type} & \hex{01}: STM32H5, \hex{02}: STM32F4, \hex{03}: LINUX\_PC, \hex{04}: ESP32 \\
+3 & 1 B & \code{proto\_version} & \hex{20} (v2.0) \\
+4..6 & 3 B & \code{fw\_version\_\{maj,min,patch\}} & Uygulama firmware s\"ur\"um\"u \\
+7 & 1 B & \code{reserved} & \hex{00} \\
+8..11 & 4 B & \code{git\_hash} & 4 baytl\i k Git commit \"oneki (LE) \\
+12..15 & 4 B & \code{supported\_services} & \code{(1U << DEOS\_SERVICE\_*)} bitmask'i (LE) \\
+16..19 & 4 B & \code{uptime\_s} & D\"u\u{g}\"um \c{c}al\i \c{s}ma s\"uresi, saniye (LE) \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-\subsection*{Doküman Revizyon Geçmişi}
-\begin{center}
-\small
-\begin{tabularx}{\textwidth}{c c l X}
-\toprule
-\textbf{Revizyon} & \textbf{Tarih} & \textbf{Yazar / Değiştiren} & \textbf{Açıklama} \\
-\midrule
-v0.3 & 28 Eylül 2026 & Emir Arkalı & İlk taslak ve monolitik ICD v0.3 tanımı. \\
-v1.0 & 04 Ekim 2026 & Emir Arkalı & Ağ yönetimi bağımsız doküman oluşturuldu. \\
-v1.1 & 13 Ekim 2026 & Emir Arkalı & Sürüm 1.1 standardizasyonu, kurumsal üstveri ve revizyon geçmişi eklendi. \\
-v1.2 & 15 Ekim 2026 & Emir Arkalı & Düğüm bilgisi sorgulama (GET\_NODE\_INFO) istek ve 20 baytlık standart cevap formatı eklendi. \\
-v1.3 & 15 Ekim 2026 & Emir Arkalı & Dinamik telemetri ve durum aboneliği (SUBSCRIBE/UNSUBSCRIBE) mekanizması ve çoklu abone kuralları eklendi. \\
-v1.4 & 15 Ekim 2026 & Emir Arkalı & Değişim bazlı (On-Change / Event-Driven) telemetri abonelik modu (\code{interval\_ms = 0xFFFF}) tanımlandı. \\
-v1.5 & 26 Kasım 2026 & Emir Arkalı & Protokol v1.2 (\hex{12}) geçişi. SUBSCRIBE 5-baytlık tel yanıtı (\code{deos\_subscribe\_resp\_payload}) \code{deos-core} implementasyonu ile hizalandı. \\
-v1.6 & 20 Aralık 2026 & Emir Arkalı & Her birincil, hosted ve harici düğüm için \code{GET\_NODE\_INFO} zorunluluğu eklendi; hat bazlı çalışma zamanı ağ istatistikleri ve \code{DEOS\_CMD\_DIAG\_GET\_NET\_STATS} (\hex{04}) protokolü tanımlandı; Textual referansı \code{DIAG\_TOOL} (USB CDC) olarak güncellendi. \\
-\bottomrule
-\end{tabularx}
-\end{center}
-\vspace{0.8em}
+\section{Abonelik Motoru (\code{SUBSCRIBE} / \code{UNSUBSCRIBE}) ve Otomatik \code{ON\_CHANGE}}
+\begin{itemize}
+    \item \textbf{Genel Kural:} 0 bayt istek payload'l\i\ t\"um \code{TELEMETRY} handler'lar\i\ (\code{*/STATUS}, \code{BMS/*}, \code{IMU/*}, \code{CAL/STATUS}, \code{SYSTEM/MODE}) ile \c{c}ekirdek \code{SYSTEM/HEARTBEAT} ve \code{SYSTEM/STATE} do\u{g}rudan abone olunabilirdir.
+    \item \textbf{Minimum Periyot:} Periyodik abonelikler en az $10\text{ ms}$ (100 Hz) \c{c}\"oz\"un\"url\"ukle \c{c}al\i \c{s}\i r; \code{interval\_ms = 0} mevcut aboneli\u{g}i iptal eder; \code{lease\_ttl\_s = 0} sonsuz kira s\"uresi demektir.
+    \item \textbf{Tel S\i n\i f\i\ Ayr\i m\i:} Ayn\i\ telemetri sa\u{g}lay\i c\i s\i\ tekil \code{REQUEST} geldi\u{g}inde \code{DEOS\_CLASS\_RESPONSE} (\code{[0x00, body]}), abonelik ak\i \c{s}\i nda ise \textbf{\code{DEOS\_CLASS\_STATUS} (\code{[body]}, \code{result\_code} olmadan)} g\"onderir.
+    \item \textbf{Otomatik \code{ON\_CHANGE} (\hex{FFFF}):} \code{deos\_core} abonelik motoru, \code{interval\_ms == 0xFFFF} slotlar\i n\i\ her $50\text{ ms}$'de bir otomatik \"ornekleyerek 32-bit FNV-1a \"ozeti (\code{last\_hash}) hesaplar. Yaln\i zca veri de\u{g}i\c{s}ti\u{g}inde \code{DEOS\_CLASS\_STATUS} g\"onderir. Uygulama katman\i nda ekstra bildirim kodu gerekmez (isteyen mod\"uller anl\i k uyanma i\c{c}in opsiyonel \code{deos\_subscription\_notify\_change()} \c{c}a\u{g}\i rabilir).
+\end{itemize}
 
-
-\section{SYSTEM Service Komutları}
-
-\begin{center}
-\begin{tabular}{c l}
-\toprule
-ID & Symbol \\
-\midrule
-\hex{01} & \code{DEOS\_CMD\_SYSTEM\_GET\_STATE} \\
-\hex{02} & \code{DEOS\_CMD\_SYSTEM\_SET\_STATE} \\
-\hex{03} & \code{DEOS\_CMD\_SYSTEM\_GET\_MODE} \\
-\hex{04} & \code{DEOS\_CMD\_SYSTEM\_SET\_MODE} \\
-\hex{05} & \code{DEOS\_CMD\_SYSTEM\_RESET\_NODE} \\
-\hex{06} & \code{DEOS\_CMD\_SYSTEM\_GET\_NODE\_INFO} \\
-\hex{07} & \code{DEOS\_CMD\_SYSTEM\_HEARTBEAT} \\
-\hex{08} & \code{DEOS\_CMD\_SYSTEM\_PING} \\
-\hex{09} & \code{DEOS\_CMD\_SYSTEM\_PONG} \\
-\hex{0A} & \code{DEOS\_CMD\_SYSTEM\_SUBSCRIBE} \\
-\hex{0B} & \code{DEOS\_CMD\_SYSTEM\_UNSUBSCRIBE} \\
-\hex{0C} & \code{DEOS\_CMD\_SYSTEM\_GET\_SUBSCRIPTIONS} \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\begin{lstlisting}[style=cstyle]
-typedef enum
-{
-    DEOS_CMD_SYSTEM_GET_STATE          = 0x01,
-    DEOS_CMD_SYSTEM_SET_STATE          = 0x02,
-    DEOS_CMD_SYSTEM_GET_MODE           = 0x03,
-    DEOS_CMD_SYSTEM_SET_MODE           = 0x04,
-    DEOS_CMD_SYSTEM_RESET_NODE         = 0x05,
-    DEOS_CMD_SYSTEM_GET_NODE_INFO      = 0x06,
-    DEOS_CMD_SYSTEM_HEARTBEAT          = 0x07,
-    DEOS_CMD_SYSTEM_PING               = 0x08,
-    DEOS_CMD_SYSTEM_PONG               = 0x09,
-    DEOS_CMD_SYSTEM_SUBSCRIBE          = 0x0A,
-    DEOS_CMD_SYSTEM_UNSUBSCRIBE        = 0x0B,
-    DEOS_CMD_SYSTEM_GET_SUBSCRIPTIONS  = 0x0C
-} deos_system_command_t;
-\end{lstlisting}
-
-\section{PING--PONG Ağ Erişilebilirlik Mekanizması}
-
-DEOS protokolünde tüm adreslenebilir physical ve virtual node'lar ortak bir PING--PONG
-mekanizması uygular. Bir node, erişmek istediği başka bir node'a unicast PING gönderebilir.
-Geçerli PING mesajını alan hedef node, aynı Ping ID değerini içeren PONG mesajını kaynak
-node'a geri göndermek zorundadır.
-
-PING ve PONG uygulama REQUEST/RESPONSE mekanizmasından ayrı bir network-management
-mekanizmasıdır. Her iki mesaj da aşağıdaki alanları kullanır:
-
-\begin{verbatim}
-Priority      = DEOS_PRIO_NETWORK
-Message Class = DEOS_CLASS_NETWORK
-Service       = DEOS_SERVICE_SYSTEM
-\end{verbatim}
-
-PING için \code{Command = DEOS\_CMD\_SYSTEM\_PING}; PONG için
-\code{Command = DEOS\_CMD\_SYSTEM\_PONG} kullanılır.
-
-\subsection{PING Mesaj Formatı}
-
-PING mesajının uygulama veri alanı aşağıdaki gibi tanımlanır:
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l c X}
-\toprule
-Byte & Alan & Tip & Açıklama \\
-\midrule
-0 & Protocol Version & \code{uint8\_t} & DEOS v1.2 için \hex{12} \\
-1 & Sequence & \code{uint8\_t} & Gönderen node'un TX sequence değeri \\
-2 & Command & \code{uint8\_t} & \code{DEOS\_CMD\_SYSTEM\_PING} = \hex{08} \\
-3 & Length & \code{uint8\_t} & \hex{04} \\
-4--7 & Ping ID & \code{uint32\_t} & Gönderen tarafından üretilen correlation değeri \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-Toplam semantic CAN-FD data length 8 byte'tır. Ping ID, DEOS genel byte-order kuralına uygun olarak
-Little-Endian taşınır. Gönderen node, aynı anda birden fazla PING işlemi yürütüyorsa aktif
-işlemleri ayırt edecek Ping ID değerleri kullanmalıdır.
-
-PING CAN Identifier alanları:
-
-\begin{verbatim}
-Priority      = DEOS_PRIO_NETWORK
-Message Class = DEOS_CLASS_NETWORK
-Service       = DEOS_SERVICE_SYSTEM
-Destination   = ping atılan node
-Source        = ping gönderen node
-\end{verbatim}
-
-\subsection{PONG Mesaj Formatı}
-
-PONG mesajı, alınan PING mesajındaki 32-bit Ping ID değerini değiştirmeden geri taşır.
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l c X}
-\toprule
-Byte & Alan & Tip & Açıklama \\
-\midrule
-0 & Protocol Version & \code{uint8\_t} & DEOS v1.2 için \hex{12} \\
-1 & Sequence & \code{uint8\_t} & PONG gönderen node'un kendi TX sequence değeri \\
-2 & Command & \code{uint8\_t} & \code{DEOS\_CMD\_SYSTEM\_PONG} = \hex{09} \\
-3 & Length & \code{uint8\_t} & \hex{04} \\
-4--7 & Ping ID & \code{uint32\_t} & PING'den aynen echo edilen correlation değeri \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-PONG CAN Identifier alanları:
-
-\begin{verbatim}
-Priority      = DEOS_PRIO_NETWORK
-Message Class = DEOS_CLASS_NETWORK
-Service       = DEOS_SERVICE_SYSTEM
-Destination   = PING mesajının Source Node değeri
-Source        = PING'i alan hedef node
-\end{verbatim}
-
-PONG mesajındaki Sequence alanı PING mesajındaki Sequence değerini kopyalamaz. Her node
-kendi transmit sequence sayacını kullanmaya devam eder. PING ile PONG arasındaki transaction
-correlation yalnızca Ping ID üzerinden yapılır.
-
-\subsection{Zorunlu Node Davranışı}
-
-Geçerli ve kendisine yöneltilmiş bir PING alan her DEOS node'u aşağıdaki davranışı uygular:
-
+\section{Merkezi D\"u\u{g}\"um G\"ozetleyici (\code{NodeSupervisor}) ve Watchdog}
+\code{MAIN\_STM32} \"uzerindeki \code{NodeSupervisor}, t\"um kritik CAN ECU'lar\i n\i\ (\code{BMS\_MAIN}, \code{BMS\_AUX}, \code{TRACTION}, \code{BRAKE}, \code{STEERING}) a\c{s}a\u{g}\i daki d\"ong\"uyle denetler:
 \begin{enumerate}
-    \item PING mesajının Source Node ve Ping ID alanlarını okur.
-    \item Yeni bir PONG mesajı oluşturur.
-    \item PONG Source alanını kendi Node ID'si yapar.
-    \item PONG Destination alanını PING Source değerine eşitler.
-    \item PING içerisindeki Ping ID değerini değiştirmeden PONG payload'ına kopyalar.
-    \item Kendi normal TX Sequence değerini kullanarak PONG'u gönderir.
+    \item \textbf{DISCOVERING:} Her $500\text{ ms}$'de kademeli \code{REQUEST / SYSTEM / STATE} g\"onderir. ECU \code{STANDBY} bildirdi\u{g}inde \code{SUBSCRIBE(HEARTBEAT)} a\c{c}ar (akt\"uat\"orler $200\text{ ms}$, BMS $450\text{ ms}$).
+    \item \textbf{SUBSCRIBED:} Akt\"uat\"orler $650\text{ ms}$, BMS $1400\text{ ms}$ i\c{c}inde \code{STATUS/HEARTBEAT} g\"ondermezse 2. a\c{s}amaya ge\c{c}ilir.
+    \item \textbf{RECOVERING:} $500\text{--}600\text{ ms}$ kurtarma penceresinde $150\text{ ms}$ aral\i kla aktif \code{STATE} yoklamas\i\ yap\i l\i r; kurtulamazsa \code{DEOS\_FAULT\_ECU\_TIMEOUT\_*} (\code{CRITICAL}) y\"ukseltilerek ara\c{c} \code{FAULT} durumuna al\i n\i r.
 \end{enumerate}
 
-\subsection{RTT Ölçümü}
-
-Round-trip time ölçümü gönderen node üzerinde yapılır. PING gönderildiği anda yerel zaman
-kaydedilir; aynı Ping ID'yi taşıyan PONG alındığında iki yerel zaman arasındaki fark RTT
-olarak hesaplanır:
-
-\[
-RTT = T_{pong} - T_{ping}
-\]
-
-Bu yöntem node'lar arasında saat senkronizasyonu gerektirmez. Timeout süresi transport veya
-uygulama gereksinimine göre ayrıca tanımlanabilir; v0.3 kapsamında tek bir global timeout
-süresi dondurulmamıştır.
-
-\subsection{Broadcast PING Kuralı}
-
-\code{DEOS\_CMD\_SYSTEM\_PING} mesajı v1.2 protokolünde yalnızca unicast Destination Node
-ile kullanılmalıdır. \code{Destination = DEOS\_NODE\_GLOBAL\_BROADCAST} veya \code{DEOS\_NODE\_CAN\_BROADCAST} ile PING gönderimi geçersizdir.
-Bu kural, çok sayıda node'un aynı anda PONG üretmesinden doğacak response burst trafiğini
-önlemek için tanımlanmıştır.
-
-Bir uygulama tüm node'ların erişilebilirliğini taramak istiyorsa her hedef Node ID için ayrı
-unicast PING işlemi başlatmalıdır.
-
-\subsection{HEARTBEAT Mesaj Formatı}
-
-HEARTBEAT, bir node'un periyodik veya olay tabanlı olarak kendi yaşam bilgisini yayınlamasıdır.
-PING--PONG ise belirli bir node'un başka belirli bir node'a aktif erişilebilirlik sorgusu
-yapmasıdır. Bu iki mekanizma birbirinin yerine kullanılmaz.
-
-v1.2 protokolünde HEARTBEAT mesajı boş (0 byte payload) değildir. Node'un anlık durumunu (State) taşıyan 1 byte'lık bir payload barındırır:
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l c X}
-\toprule
-Byte & Alan & Tip & Açıklama \\
-\midrule
-0 & Current State & \code{uint8\_t} & \code{deos\_state\_t} enum değeri (örn: \hex{03} ACTIVE, \hex{05} SAFE) \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\section{Düğüm Bilgisi (GET\_NODE\_INFO) Sorgulama Mekanizması}
-
-DEOS protokolünde yer alan bir düğümün donanım tipi, firmware revizyonu, protokol versiyonu,
-aktif çalışma süresi (uptime) ve desteklediği servis haritasını (capabilities bitmask) sorgulamak
-için \code{DEOS\_CMD\_SYSTEM\_GET\_NODE\_INFO} (\hex{06}) komutu kullanılır.
-
-Bu mekanizma, özellikle Teşhis Aracı (\code{DIAG\_TOOL} / User USB CDC), Yer Kontrol İstasyonu
-ve ROS 2 Köprüsü (\code{deos\_ros\_bridge}) tarafından ağa yeni bağlanan veya hatta bulunan
-düğümlerin durumunu ve sürüm uyumluluğunu doğrulamak için kullanılır.
-
-\textbf{Zorunlu Uyumluluk Kuralı:} Sistemdeki \textbf{her birincil ECU, hosted mantıksal düğüm ve harici düğüm}
-unicast \code{DEOS\_CMD\_SYSTEM\_GET\_NODE\_INFO} (\hex{06}) isteğini yanıtlamak zorundadır.
-\code{deos\_core} kullanan düğümlerde dispatcher yanıtı otomatik üretir; ancak uygulama geliştiricisi
-\code{deos\_init()} (ve varsa \code{deos\_register\_local\_node()}) sonrasında her yerel düğüm için
-\code{deos\_set\_node\_info()} / \code{deos\_set\_node\_info\_for\_node()} çağırarak gerçek donanım tipi,
-firmware sürümü, \code{git\_hash} ve \code{supported\_services} bitmask'ini açıkça kaydetmek zorundadır
-(fallback varsayılanlarına bırakılamaz).
-
-\subsection{İstek (REQUEST) Mesaj Formatı}
-
-Düğüm bilgisi sorgulama işlemi bir istek--cevap (REQUEST--RESPONSE) işlemidir. İstek mesajı aşağıdaki
-başlık alanlarını kullanır:
-
-\begin{verbatim}
-Priority      = DEOS_PRIO_NETWORK (0x05) veya DEOS_PRIO_LOW (0x06)
-Message Class = DEOS_CLASS_REQUEST (0x04)
-Service       = DEOS_SERVICE_SYSTEM (0x00)
-Command       = DEOS_CMD_SYSTEM_GET_NODE_INFO (0x06)
-\end{verbatim}
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l c X}
-\toprule
-Byte & Alan & Tip & Açıklama \\
-\midrule
-0 & Protocol Version & \code{uint8\_t} & DEOS v1.2 için \hex{12} \\
-1 & Sequence & \code{uint8\_t} & İstek yapan node'un TX sequence değeri \\
-2 & Command & \code{uint8\_t} & \code{DEOS\_CMD\_SYSTEM\_GET\_NODE\_INFO} = \hex{06} \\
-3 & Length & \code{uint8\_t} & \hex{00} (Ek payload verisi bulunmaz) \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\subsubsection{Unicast Zorunluluğu}
-Tıpkı PING mekanizmasında olduğu gibi, \code{DEOS\_CMD\_SYSTEM\_GET\_NODE\_INFO} istekleri
-yalnızca \textbf{Unicast} hedef adreslerle (\code{Destination != DEOS\_NODE\_GLOBAL\_BROADCAST} ve
-\code{Destination != DEOS\_NODE\_CAN\_BROADCAST}) gönderilmelidir. Broadcast olarak atılan istekler,
-özellikle CAN-FD ve LoRa hattında aynı anda çok sayıda düğümün cevap üretmesine (response burst/collision)
-ve bant genişliğinin kilitlenmesine neden olacağı için kabul edilmez.
-
-\subsection{Cevap (RESPONSE) Mesaj Formatı}
-
-Sorgulanan hedef düğüm, geçerli bir istek aldığında \code{DEOS\_CLASS\_RESPONSE} sınıfında
-20 baytlık standart bir cevap üretir.
-
-Cevap başlık alanları:
-\begin{verbatim}
-Priority      = DEOS_PRIO_NETWORK (0x05)
-Message Class = DEOS_CLASS_RESPONSE (0x05)
-Service       = DEOS_SERVICE_SYSTEM (0x00)
-Command       = DEOS_CMD_SYSTEM_GET_NODE_INFO (0x06)
-Destination   = İstek gönderen kaynak node ID
-Source        = Sorgulanan yerel node ID
-\end{verbatim}
-
-Cevap veri yükü (Payload) anatomisi (Toplam 20 Byte, Little-Endian):
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l c c X}
-\toprule
-Byte & Alan Adı & Tip & Boyut & Açıklama \\
-\midrule
-0 & Result Code & \code{uint8\_t} & 1 Byte & İşlem sonucu: \hex{00} SUCCESS (\code{deos\_result\_t}) \\
-1 & Node ID & \code{uint8\_t} & 1 Byte & Cevap veren düğümün mantıksal kimliği (\code{deos\_node\_id\_t}) \\
-2 & Hardware Type & \code{uint8\_t} & 1 Byte & Donanım tipi (\hex{00} UNKNOWN, \hex{01} STM32H5, \hex{02} STM32F4, \hex{03} LINUX\_PC, \hex{04} ESP32) \\
-3 & Protocol Version & \code{uint8\_t} & 1 Byte & Desteklenen wire format sürümü (\hex{12} = v1.2) \\
-4 & FW Major & \code{uint8\_t} & 1 Byte & Firmware ana sürümü (Örn: 1) \\
-5 & FW Minor & \code{uint8\_t} & 1 Byte & Firmware alt sürümü (Örn: 2) \\
-6 & FW Patch & \code{uint8\_t} & 1 Byte & Firmware yama sürümü (Örn: 0) \\
-7 & Reserved & \code{uint8\_t} & 1 Byte & 4-bayt hizalama için dolgu baytı (\hex{00}) \\
-8--11 & Git Hash & \code{uint32\_t} & 4 Byte & Derlemenin Git commit hash'inin ilk 4 baytı \\
-12--15 & Supported Services & \code{uint32\_t} & 4 Byte & Desteklenen servislerin bitmask değeri \\
-16--19 & Uptime & \code{uint32\_t} & 4 Byte & Düğümün açılışından bu yana geçen süre (Saniye) \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\subsection{Cevap Veri Yapısı (C Struct Tanımı)}
-
-\begin{lstlisting}[style=cstyle]
-typedef struct
-{
-    uint8_t  result_code;        /* 0x00: SUCCESS (deos_result_t) */
-    uint8_t  node_id;            /* Logical Node ID (deos_node_id_t) */
-    uint8_t  hw_type;            /* Hardware Type (deos_hw_type_t) */
-    uint8_t  proto_version;      /* Protocol Version (0x12 = v1.2) */
-    uint8_t  fw_version_major;   /* Firmware Version - Major */
-    uint8_t  fw_version_minor;   /* Firmware Version - Minor */
-    uint8_t  fw_version_patch;   /* Firmware Version - Patch */
-    uint8_t  reserved;           /* Alignment padding (0x00) */
-    uint32_t git_hash;           /* Git commit hash prefix (4 bytes) */
-    uint32_t supported_services; /* Bitmask: (1 << DEOS_SERVICE_SYSTEM) | ... */
-    uint32_t uptime_s;           /* Node uptime in seconds */
-} __attribute__((packed)) deos_node_info_payload_t;
-\end{lstlisting}
-
-\subsection{Hardware Type Değerleri (\code{hw\_type})}
-\code{hw\_type} 8-bit alanı, sorgulanan düğümün üzerinde çalıştığı mikrodenetleyici veya bilgisayar platformunu tanımlar:
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l l X}
-\toprule
-Değer & C Sabiti & Platform & Açıklama \\
-\midrule
-\hex{00} & \code{DEOS\_HW\_TYPE\_UNKNOWN}  & Tanımsız / Bilinmeyen & Donanım tipi henüz tanıtılmamış \\
-\hex{01} & \code{DEOS\_HW\_TYPE\_STM32H5}  & STM32H5 Serisi        & NUCLEO-H563ZI vb. Cortex-M33 ana işlemciler \\
-\hex{02} & \code{DEOS\_HW\_TYPE\_STM32F4}  & STM32F4 Serisi        & NUCLEO-F446RE vb. Cortex-M4 yardımcı düğümler \\
-\hex{03} & \code{DEOS\_HW\_TYPE\_LINUX\_PC} & Linux Tabanlı Bilgisayar & ROS 2 Bilgisayarı / Raspberry Pi / Jetson \\
-\hex{04} & \code{DEOS\_HW\_TYPE\_ESP32}    & ESP32 Serisi          & Kablosuz / WiFi / BLE yardımcı telemetri \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\subsection{Supported Services Bitmask Alanı}
-\code{supported\_services} 32-bit bitmask alanı, sorgulanan düğümün hangi fonksiyonel servisleri barındırdığını belirtir:
-
-\begin{center}
-\begin{tabular}{l l l}
-\toprule
-Bit & Servis Karşılığı & Değer \\
-\midrule
-Bit 0 & \code{DEOS\_SERVICE\_SYSTEM} & \code{1 << 0x00} (\hex{00000001}) \\
-Bit 1 & \code{DEOS\_SERVICE\_TRACTION} & \code{1 << 0x01} (\hex{00000002}) \\
-Bit 2 & \code{DEOS\_SERVICE\_STEERING} & \code{1 << 0x02} (\hex{00000004}) \\
-Bit 3 & \code{DEOS\_SERVICE\_BRAKE} & \code{1 << 0x03} (\hex{00000008}) \\
-Bit 4 & \code{DEOS\_SERVICE\_BMS} & \code{1 << 0x04} (\hex{00000010}) \\
-Bit 5 & \code{DEOS\_SERVICE\_CALIBRATION} & \code{1 << 0x05} (\hex{00000020}) \\
-Bit 6 & \code{DEOS\_SERVICE\_DIAGNOSTIC} & \code{1 << 0x06} (\hex{00000040}) \\
-Bit 7 & \code{DEOS\_SERVICE\_SENSORS} & \code{1 << 0x07} (\hex{00000080}) \\
-Bit 8 & \code{DEOS\_SERVICE\_LIGHTING} & \code{1 << 0x08} (\hex{00000100}) \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\section{Dinamik Telemetri ve Durum Abonelik Mekanizması (Subscription Engine)}
-
-DEOS ağında düğümlerin veri yolunu sürekli \code{GET\_STATUS} istekleriyle (Polling) meşgul etmesini
-veya hatta dinleyen bir alıcı olmasa dahi körü körüne periyodik yayın (Blind Push) yapmasını önlemek
-amacıyla dinamik bir \textbf{Telemetri ve Durum Abonelik Mekanizması (On-Demand Telemetry Subscription)}
-tanımlanmıştır.
-
-Bu mekanizma sayesinde bir tüketici düğüm (Subscriber; örneğin \code{DEOS\_NODE\_MAIN\_STM32} veya
-\code{DEOS\_NODE\_ROS\_BRIDGE}), veri üreten bir düğüme (Publisher; örneğin \code{DEOS\_NODE\_BMS\_MAIN}
-veya \code{DEOS\_NODE\_TRACTION}) tek bir abonelik isteği göndererek, istenen durum verisinin
-belirlenen periyotta ve belirlenen kira süresi (TTL) boyunca kendisine otomatik ve tek yönlü akmasını sağlar.
-
-\subsection{SUBSCRIBE İstek Mesajı (REQUEST)}
-
-Abonelik başlatmak veya mevcut bir aboneliğin periyodunu/kira süresini güncellemek için
-\code{DEOS\_CMD\_SYSTEM\_SUBSCRIBE} (\hex{0A}) komutu kullanılır.
-
-Mesaj Başlık Alanları:
-\begin{verbatim}
-Priority      = DEOS_PRIO_CONFIG (0x04) veya DEOS_PRIO_NETWORK (0x05)
-Message Class = DEOS_CLASS_REQUEST (0x04)
-Service       = DEOS_SERVICE_SYSTEM (0x00)
-Command       = DEOS_CMD_SYSTEM_SUBSCRIBE (0x0A)
-Destination   = Hedef Üretici Düğüm (Unicast)
-Source        = İstek Yapan Abone Düğüm
-\end{verbatim}
-
-İstek Veri Yükü (Payload) Anatomisi (Toplam 6 Byte, Little-Endian):
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l c c X}
-\toprule
-Byte & Alan Adı & Tip & Boyut & Açıklama \\
-\midrule
-0 & Target Service & \code{uint8\_t} & 1 Byte & Abone olunmak istenen servis (\code{DEOS\_SERVICE\_BMS}, \code{SYSTEM} vb.) \\
-1 & Target Command & \code{uint8\_t} & 1 Byte & Abone olunmak istenen durum komutu (\code{DEOS\_CMD\_BMS\_STATUS}, \code{HEARTBEAT} vb.) \\
-2--3 & Interval & \code{uint16\_t} & 2 Byte & İstenen periyot (milisaniye, ms): \code{0} = İptal, \code{10--65534} = Periyodik akış, \hex{FFFF} (\code{DEOS\_INTERVAL\_ON\_CHANGE}) = Sadece Durum Değiştiğinde Gönder (On-Change Modu). \\
-4--5 & Lease TTL & \code{uint16\_t} & 2 Byte & Kira Süresi (Saniye): \code{0} = Sonsuz (Manuel iptale kadar). \code{> 0} = Abone canlı kalmaz veya yenilemezse otomatik kapanma süresi. \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\subsection{SUBSCRIBE Cevap Mesajı (RESPONSE)}
-
-Üretici düğüm, gelen abonelik isteğini işler ve sonucunu aboneye bildirir:
-
-Mesaj Başlık Alanları:
-\begin{verbatim}
-Priority      = DEOS_PRIO_NETWORK (0x05)
-Message Class = DEOS_CLASS_RESPONSE (0x05)
-Service       = DEOS_SERVICE_SYSTEM (0x00)
-Command       = DEOS_CMD_SYSTEM_SUBSCRIBE (0x0A)
-Destination   = İstek yapan abone node ID
-Source        = Cevap veren üretici node ID
-\end{verbatim}
-
-Cevap Veri Yükü (Payload) Anatomisi (Toplam 5 Byte, Little-Endian):
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l c c X}
-\toprule
-Byte & Alan Adı & Tip & Boyut & Açıklama \\
-\midrule
-0 & Result Code & \code{uint8\_t} & 1 Byte & İşlem sonucu: \hex{00} SUCCESS, \hex{01} UNSUPPORTED, \hex{03} OUT\_OF\_RANGE, \hex{05} BUSY (\code{deos\_result\_t}) \\
-1 & Target Service & \code{uint8\_t} & 1 Byte & Onaylanan hedef servis ID \\
-2 & Target Command & \code{uint8\_t} & 1 Byte & Onaylanan hedef komut ID \\
-3--4 & Actual Interval & \code{uint16\_t} & 2 Byte & Üretici tarafından tahsis edilen gerçek periyot (ms). (Donanım çözünürlüğüne yuvarlanmış değer). \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\subsection{UNSUBSCRIBE İstek ve Cevap Mesajı}
-
-Aktif bir aboneliği sonlandırmak için \code{DEOS\_CMD\_SYSTEM\_UNSUBSCRIBE} (\hex{0B}) komutu kullanılır.
-
-İstek Veri Yükü (Payload) Anatomisi (Toplam 2 Byte):
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l c c X}
-\toprule
-Byte & Alan Adı & Tip & Boyut & Açıklama \\
-\midrule
-0 & Target Service & \code{uint8\_t} & 1 Byte & İptal edilecek servis ID \\
-1 & Target Command & \code{uint8\_t} & 1 Byte & İptal edilecek durum komutu ID. (\hex{FF} değeri o servisteki veya tüm aktif abonelikleri topluca kapatır). \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-Cevap formatı standart DEOS generic response yapısındadır (\code{Byte 0: Result Code = 0x00 SUCCESS}).
-
-\subsection{Akış Veri Mesajı Formatı (Streaming Data Delivery)}
-
-Abonelik onaylandıktan sonra üretici düğüm, belirlenen periyotta veriyi tek yönlü olarak pompalar:
+\section{Hat Bazl\i\ A\u{g} \.{I}statistikleri (\code{DIAGNOSTIC / NET\_STATS} -- \hex{01} / \hex{03})}
+\code{REQUEST / DIAGNOSTIC (0x01) / NET\_STATS (0x03)}:
 \begin{itemize}
-    \item \textbf{Destination:} Abone Düğüm Kimliği (\code{Subscriber Node ID} -- Unicast).
-    \item \textbf{Message Class:} \code{DEOS\_CLASS\_STATUS} (\hex{02}) veya Heartbeat için \code{DEOS\_CLASS\_NETWORK} (\hex{07}).
-    \item \textbf{Service / Command:} Abone olunan orijinal servis ve durum komutu (Örn: \code{BMS} / \code{STATUS}).
-    \item \textbf{Payload:} İlgili durum komutunun ilgili ICD şartnamesinde tanımlanmış olan standart veri yükü (Örn: \code{struct deos\_bms\_status\_payload}).
+    \item \textbf{Tek Hat Sorgusu:} 1 bayt \code{transport\_id} (\code{0..4}) $\rightarrow$ tek 30 baytl\i k \code{RESPONSE} (desteklenmeyen hat i\c{c}in \code{UNSUPPORTED}, ge\c{c}ersiz ID i\c{c}in \code{OUT\_OF\_RANGE}).
+    \item \textbf{T\"um Fiziksel Hatlar:} 0 bayt veya \hex{FF} $\rightarrow$ kay\i tl\i\ her fiziksel hat i\c{c}in 20 ms aral\i kla 30 bayt \code{RESPONSE} + sonunda \code{transport\_id = 0xFF} (\code{END\_OF\_LIST}).
+    \item \textbf{30 Bayt Yan\i t D\"uzeni:} \code{result(u8)}, \code{transport\_id(u8)}, \code{rx\_frames(u32)}, \code{tx\_frames(u32)}, \code{rx\_bytes(u32)}, \code{tx\_bytes(u32)}, \code{dropped\_no\_route(u32)}, \code{dropped\_queue\_full(u32)}, \code{crc\_errors(u32)}.
 \end{itemize}
-
-Bu sayede veri akışı için yeni bir taşıma zarfı veya ek bayt yükü getirilmez; sistemde tanımlı telemetri mesajları doğrudan kullanılır.
-
-\subsection{Çoklu Abone Mimarisi (Multi-Subscriber Architecture)}
-
-DEOS dağıtık yapısında aynı durum verisine birden fazla bağımsız düğüm aynı anda ihtiyaç duyabilir.
-Örneğin batarya durumuna (\code{DEOS\_SERVICE\_BMS} / \code{DEOS\_CMD\_BMS\_STATUS}):
-\begin{itemize}
-    \item \code{DEOS\_NODE\_MAIN\_STM32} genel araç yönetimi ve ekran için \textbf{100 ms (10 Hz)} ile,
-    \item \code{DEOS\_NODE\_TRACTION} motor sürücü anlık akım sınırlaması için \textbf{20 ms (50 Hz)} ile,
-    \item \code{DEOS\_NODE\_ROS\_BRIDGE} telemetri kaydı için \textbf{1000 ms (1 Hz)} ile
-\end{itemize}
-aynı anda bağımsız olarak abone olabilir.
-
-Üretici düğüm bu senaryoyu aşağıdaki kurallarla yönetir:
-
-\begin{enumerate}
-    \item \textbf{Bağımsız Abonelik Yuvaları (Independent Slots):}
-    Üretici düğümün statik tablosunda her abone için ayrı bir kayıt açılır. Her abonenin hedef adresi, talep ettiği periyot (\code{interval\_ms}), son gönderim zamanı (\code{last\_sent\_ms}) ve kira bitiş süresi (\code{expire\_time\_ms}) bağımsız işletilir.
-    
-    \item \textbf{Unicast İletim ve Çoklu Taşıma İzolasyonu:}
-    Her aboneye kendi zamanlayıcısı dolduğunda doğrudan Unicast hedef adresle mesaj iletilir. Bu kural, DEOS Multi-Transport mimarisi için hayati öneme sahiptir: \code{Main STM32} ve \code{Traction} CAN omurgasında yer alırken, \code{ROS Bridge} Ethernet üzerinde, \code{Ground Control} ise LoRa üzerindedir. Unicast gönderim sayesinde Router, paketi yalnızca ilgili arayüze yönlendirir; dar bantlı LoRa kanalına veya gereksiz alt ağlara sızma (broadcast kirliliği) engellenir.
-    
-    \item \textbf{Bağımsız İptal ve Yaşam Döngüsü:}
-    Bir abonenin aboneliğini iptal etmesi (\code{UNSUBSCRIBE}) veya kira süresinin (TTL) dolması, diğer abonelerin veri akışını kesinlikle etkilemez.
-    
-    \item \textbf{Kapasite ve Kaynak Yönetimi:}
-    Üretici düğümlerde statik tablo boyutu nominal olarak 8 yuva (\code{DEOS\_MAX\_SUBSCRIPTIONS = 8}) ile sınırlandırılmıştır. Tablo tamamen dolu olduğunda gelen yeni abonelik talebine üretici \code{DEOS\_RESULT\_BUSY} (\hex{05}) yanıtı döner.
-\end{enumerate}
-
-\subsection{İsteğe Bağlı Canlılık Bildirimi (On-Demand Heartbeat)}
-
-Sistemde bulunan tüm mikrodenetleyicilerin hatta sürekli periyodik heartbeat basması yerine, düğümler varsayılan olarak sessiz (\code{MUTE}) modda bekleyebilir.
-
-\begin{itemize}
-    \item \code{DEOS\_NODE\_MAIN\_STM32}, araç hazır duruma geçtiğinde yalnızca izlemekle yükümlü olduğu kritik düğümlere (\code{Traction}, \code{BMS}, \code{Steering}) \code{HEARTBEAT} servisi için abonelik açar (\code{Interval = 1000 ms}).
-    \item İzlenmeyen veya yedek bekleyen pasif düğümler hatta paket basmaz.
-    \item Araç acil duruma (\code{SAFE} / \code{FAULT}) geçtiğinde abonelikler dinamik olarak kapatılabilir veya frekansları düşürülebilir.
-\end{itemize}
-
-\subsection{Değişime Dayalı Telemetri Aboneliği (On-Change / Event-Driven Telemetry)}
-
-Düşük bant genişliğine sahip hatlarda (örneğin LoRa telemetrisi), nadir değişen alt sistemlerde (aydınlatma, kontak, konfigürasyon) veya ROS 2 otonom sürüş katmanında, verinin sabit zaman aralıklarıyla (periyodik) basılması yerine yalnızca \textbf{durum değiştiğinde} basılması istenir.
-
-Bu amaçla \code{interval\_ms} parametresi için özel bir sabit tanımlanmıştır:
-
-\begin{center}
-\textbf{\code{DEOS\_INTERVAL\_ON\_CHANGE = 0xFFFF} (\hex{FFFF})}
-\end{center}
-
-\subsubsection{Davranış Kuralları}
-\begin{enumerate}
-    \item \textbf{Zamanlayıcı Baypas Edilir (No Periodic Ticking):}
-    Üretici düğümün 10 ms'lik periyodik tarayıcısı, \code{interval\_ms = 0xFFFF} olan abonelik yuvaları için periyodik tetikleme yapmaz.
-    
-    \item \textbf{Uygulama Tetiklemeli İletim (Event Notification):}
-    Üretici düğümün uygulama katmanı durumunda bir değişiklik tespit ettiğinde (örneğin vites değiştiğinde, farlar açıldığında veya kritik bir eşik aşıldığında) kütüphane API'sini çağırır:
-    \begin{lstlisting}[style=cstyle]
-deos_subscription_notify_change(DEOS_SERVICE_TRACTION, DEOS_CMD_TRACTION_GET_STATUS);
-    \end{lstlisting}
-    Kütüphane, tablodaki \code{ON\_CHANGE} abonelerini filtreler ve mevcut handler üzerinden güncel durumu anında Unicast olarak ilgili abonelere iletir.
-
-    \item \textbf{Kira Süresi (Lease TTL) Geçerliliği:}
-    On-Change modunda da \code{lease\_ttl\_s} kuralı geçerlidir. Eğer abone düğüm canlı kalmaz ve belirlenen süre içinde aboneliğini yenilemezse, hafızada yetim (orphaned) dinleyici kalmaması için abonelik kaydı otomatik olarak temizlenir.
-\end{enumerate}
-
-\subsection{C Struct Tanımları}
-
-\begin{lstlisting}[style=cstyle]
-typedef struct
-{
-    uint8_t  target_service; /* Service ID to subscribe to */
-    uint8_t  target_command; /* Status command ID */
-    uint16_t interval_ms;    /* Desired interval in ms (0 = unsubscribe) */
-    uint16_t lease_ttl_s;    /* Lease duration in seconds (0 = infinite) */
-} __attribute__((packed)) deos_subscribe_req_t;
-
-typedef struct
-{
-    uint8_t  result_code;        /* deos_result_t (0x00 SUCCESS, 0x05 BUSY) */
-    uint8_t  target_service;     /* Echo of target service */
-    uint8_t  target_command;     /* Echo of target command */
-    uint16_t actual_interval_ms; /* Allocated interval in ms */
-} __attribute__((packed)) deos_subscribe_resp_t;
-
-typedef struct
-{
-    uint8_t  target_service; /* Service ID to unsubscribe */
-    uint8_t  target_command; /* Command ID (0xFF = all commands) */
-} __attribute__((packed)) deos_unsubscribe_req_t;
-\end{lstlisting}
-
-\section{Ağ İstatistikleri ve Gözlemlenebilirlik (GET\_NET\_STATS)}
-
-\code{deos\_core} çalışma zamanı, her taşıma hattı (\code{deos\_transport\_t}) için kilitsiz ve ISR-güvenli
-(\code{atomic\_t}) trafik ve hata sayaçları tutar. Bu sayaçlar \code{DEOS\_SERVICE\_DIAGNOSTIC} (\hex{06})
-altındaki \code{DEOS\_CMD\_DIAG\_GET\_NET\_STATS} (\hex{04}) komutu ile hem merkezi router (\code{MAIN\_STM32})
-hem de tüm uç ECU'lardan sorgulanabilir; yanıt \code{deos\_dispatch\_local()} tarafından otomatik üretilir.
-
-\subsection{Taşıma Hattı Kimlikleri (\code{deos\_transport\_t})}
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l X}
-\toprule
-\textbf{ID} & \textbf{Symbol} & \textbf{Açıklama} \\
-\midrule
-\hex{00} & \code{DEOS\_TRANSPORT\_LOCAL}          & Yerel/dahili mesajlaşma (yalnızca tekil sorguda) \\
-\hex{01} & \code{DEOS\_TRANSPORT\_CAN\_FD}        & Araç içi CAN-FD omurgası (500 kbps / 2 Mbps) \\
-\hex{02} & \code{DEOS\_TRANSPORT\_ETH\_ROS\_BRIDGE} & Ethernet Connected-UDP ROS 2 köprü hattı (Port 5001) \\
-\hex{03} & \code{DEOS\_TRANSPORT\_UART\_LORA}     & LoRa / UART yer kontrol telemetri hattı \\
-\hex{04} & \code{DEOS\_TRANSPORT\_USB\_CDC}       & User USB CDC ACM teşhis ve trafik aynalama hattı \\
-\hex{FF} & \code{DEOS\_TRANSPORT\_UNKNOWN}        & Tüm kayıtlı fiziksel hatları sorgulama / Liste Sonu (Sentinel) \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\subsection{İstek (REQUEST) Kuralları}
-
-\begin{verbatim}
-Priority      = DEOS_PRIO_STATUS (0x03) veya DEOS_PRIO_NETWORK (0x05)
-Message Class = DEOS_CLASS_REQUEST (0x04)
-Service       = DEOS_SERVICE_DIAGNOSTIC (0x06)
-Command       = DEOS_CMD_DIAG_GET_NET_STATS (0x04)
-Destination   = Unicast hedef node (0xFE / 0xFF broadcast yoksayılır)
-\end{verbatim}
-
-\begin{itemize}
-    \item \textbf{Tekil Hat Sorgusu (1 Byte Payload = \code{transport\_id} \hex{00}--\hex{04}):}
-    Hedef düğüm o taşıma hattına sahipse anında tek bir 30 baytlık \code{RESPONSE} (\code{DEOS\_RESULT\_SUCCESS}) döner.
-    Düğümde kayıtlı olmayan bir fiziksel hat sorulursa (ör. Traction düğümüne \code{UART\_LORA} sorulması) düğüm fault üretmez,
-    yalnızca \code{DEOS\_RESULT\_UNSUPPORTED} (\hex{01}) yanıtı döner. Enum dışı ID'ler (\code{>= DEOS\_TRANSPORT\_COUNT}) için
-    \code{DEOS\_RESULT\_OUT\_OF\_RANGE} (\hex{03}), \code{payload\_len > 1} için \code{DEOS\_RESULT\_INVALID\_PARAMETER} (\hex{02}) döner.
-    \item \textbf{Tüm Kayıtlı Fiziksel Hatlar Sorgusu (0 Byte Payload veya 1 Byte = \hex{FF}):}
-    Düğüm üzerinde gerçekten kayıtlı olan her fiziksel hat (\code{deos\_router\_get\_transport(t) != NULL}) için
-    20 ms aralıklarla birer 30 baytlık \code{RESPONSE} gönderilir ve aktarım \code{transport\_id = 0xFF} (sıfır sayaçlı)
-    \textit{End-of-List} sentinel çerçevesiyle sonlandırılır. Aktif bir transfer sürerken gelen yeni toplu istekler
-    \code{DEOS\_RESULT\_BUSY} (\hex{05}) ile reddedilir.
-\end{itemize}
-
-\subsection{Cevap (RESPONSE) Payload Yapısı (30 Byte Little-Endian)}
-
-\begin{center}
-\begin{tabularx}{\textwidth}{c l c c X}
-\toprule
-\textbf{Offset} & \textbf{Alan} & \textbf{Tip} & \textbf{Boyut} & \textbf{Açıklama} \\
-\midrule
-0      & \code{result\_code}         & \code{uint8\_t}  & 1 B & İşlem sonucu (\code{0x00 = SUCCESS}) \\
-1      & \code{transport\_id}        & \code{uint8\_t}  & 1 B & \code{deos\_transport\_t} (\hex{FF} = liste sonu sentinel) \\
-2--5   & \code{rx\_frames}           & \code{uint32\_t} & 4 B & Hattan alınan geçerli çerçeve sayısı \\
-6--9   & \code{tx\_frames}           & \code{uint32\_t} & 4 B & Hatta başarıyla iletilen çerçeve sayısı \\
-10--13 & \code{rx\_bytes}            & \code{uint32\_t} & 4 B & Alınan toplam DEOS çerçeve baytı \\
-14--17 & \code{tx\_bytes}            & \code{uint32\_t} & 4 B & İletilen toplam DEOS çerçeve baytı \\
-18--21 & \code{dropped\_no\_route}   & \code{uint32\_t} & 4 B & Eksik rota / kapalı hat nedeniyle düşürülen paket sayısı \\
-22--25 & \code{dropped\_queue\_full} & \code{uint32\_t} & 4 B & TX/RX kuyruğu veya ring buffer taşması nedeniyle düşürülen paket sayısı \\
-26--29 & \code{crc\_errors}          & \code{uint32\_t} & 4 B & CRC uyuşmazlığı veya çerçeve decode hatası sayısı \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\subsection{C Struct ve Çekirdek API (\code{deos\_types.h}, \code{deos.h})}
-
-\begin{lstlisting}[style=cstyle]
-struct deos_diag_net_stats_resp_payload {
-    uint8_t  result_code;        /* deos_result_t (0x00 = SUCCESS) */
-    uint8_t  transport_id;       /* deos_transport_t (0xFF = End-of-List) */
-    uint32_t rx_frames;
-    uint32_t tx_frames;
-    uint32_t rx_bytes;
-    uint32_t tx_bytes;
-    uint32_t dropped_no_route;
-    uint32_t dropped_queue_full;
-    uint32_t crc_errors;
-} __attribute__((packed));
-\end{lstlisting}
-
-Yerel uygulama ve taşıyıcı sürücüleri şu kilitsiz/ISR-güvenli C API'yi kullanır:
-\code{deos\_net\_stats\_record\_rx()}, \code{deos\_net\_stats\_record\_tx()},
-\code{deos\_net\_stats\_record\_drop\_no\_route()}, \code{deos\_net\_stats\_record\_drop\_queue\_full()},
-\code{deos\_net\_stats\_record\_crc\_error()}, \code{deos\_net\_stats\_get()},
-\code{deos\_net\_stats\_reset()} ve \code{deos\_net\_stats\_reset\_all()}.
 
 \end{document}

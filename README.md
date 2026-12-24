@@ -8,9 +8,9 @@ Bu depo, **DEUDEOS Otonom Araç Ekibi** bünyesindeki tüm alt sistemlerin (Firm
 
 ## 📁 Dizin Yapısı
 
-- **[`icd/`](icd/)**: CAN-FD ve araç içi haberleşme protokolünü tanımlayan resmi LaTeX ICD kaynakları ve derleme betikleri (`build_icd.sh`).
-- **[`DEOS_ARCHITECTURE_KNOWLEDGE.md`](DEOS_ARCHITECTURE_KNOWLEDGE.md)**: Zero-latency optimizasyonları, Split Horizon yönlendirme kuralları ve ağ topolojisi kritik kuralları.
-- **[`QUICK_REFERENCE.md`](QUICK_REFERENCE.md)**: Node ID'leri, Servis ID'leri ve Little-Endian bayt dizilimini özetleyen hızlı mühendislik tablosu.
+- **[`icd/`](icd/)**: DEOS Protokol **v2.0 (`0x20`)** için 15 modüler LaTeX ICD kaynağı, derlenmiş PDF'ler ve derleme betiği (`build_icd.sh`).
+- **[`QUICK_REFERENCE.md`](QUICK_REFERENCE.md)**: PDF açmadan doğrudan kod geliştirmek için tüm Node ID, Message Class, 11 Servis, Komut, Payload ve `deos_core` API hızlı referans kılavuzu.
+- **[`DEOS_ARCHITECTURE_KNOWLEDGE.md`](DEOS_ARCHITECTURE_KNOWLEDGE.md)**: Zero-latency optimizasyonları, Split Horizon yönlendirme kuralları ve v2.0 ağ topolojisi kritik kuralları.
 - **[`FUNCTIONAL_SPLIT.md`](FUNCTIONAL_SPLIT.md)**: Alt sistemlerin sorumluluk sınırları ve mantıksal iş bölümü.
 - **[`ros2/`](ros2/)**: ROS 2 köprüsü ve telemetri entegrasyonu rehberleri.
 - **[`reports/`](reports/)**: Test, analiz ve doğrulama raporları.

@@ -1,0 +1,105 @@
+\documentclass[a4paper,10pt]{article}
+\input{deos_icd_style.tex}
+
+\begin{document}
+\deosdocsetup{DOC-ICD-SRV-MOT-009}{DEOS Motion Control Service ICD}{MOTION Servisi (\hex{04}) --- Ger\c{c}ek Zamanl{\i} S\"ur\"u\c{s} Referans Ak{\i}\c{s}{\i} (\code{DEOS\_CLASS\_SETPOINT})}
+
+\section{Ama\c{c} ve Mimari Tasar{\i}m}
+\code{DEOS\_SERVICE\_MOTION} (\hex{04}), DEOS Protokol v2.0 (\hex{20}) ile arac{\i}n t\"um y\"uksek frekansl{\i} (20--50~Hz) hareket ve akt\"uat\"or referanslar{\i}n{\i} tek bir merkezi serviste birle\c{s}tirir.
+
+\begin{itemize}
+    \item \textbf{S{\i}n{\i}f ve Yan{\i}ts{\i}z Ak{\i}\c{s}:} Bu servisteki t\"um komutlar \code{DEOS\_CLASS\_SETPOINT} (\hex{0}) s{\i}n{\i}f{\i}yla ve \code{DEOS\_PRIO\_CRITICAL\_CONTROL} (\code{1}) veya \code{DEOS\_PRIO\_CONTROL} (\code{2}) \"onceli\u{g}iyle g\"onderilir. \code{SETPOINT} mesajlar{\i} \textbf{asla \code{RESPONSE} \"uretmez}; u\c{c} d\"u\u{g}\"umlerin ger\c{c}ek durumu ilgili alt-sistemin \code{STATUS} telemetrisiyle izlenir.
+    \item \textbf{K\"opr\"ude S{\i}f{\i}r Kinematik (Raw Pass-Through):} \code{deos\_ros\_bridge} (\hex{03}), ROS 2 \code{/cmd\_vel} (\code{geometry\_msgs/Twist}) mesaj{\i}n{\i} herhangi bir Ackermann kinematik d\"on\"u\c{s}\"um\"u yapmadan do\u{g}rudan milimetrik hassasiyetli \code{DEOS\_CMD\_MOTION\_CMD\_VEL} (\hex{01}) paketi olarak yay{\i}nlar. Kinematik ve kontrol d\"ong\"uleri ilgili u\c{c} ECU'larda (\code{TRACTION}, \code{STEERING}, \code{BRAKE}) ko\c{s}ar.
+    \item \textbf{Tek Pakette Birle\c{s}ik S\"ur\"u\c{s} Hedefi:} \code{CMD\_VEL} paketi hem do\u{g}rusal h{\i}z (\code{linear\_x}) hem a\c{c}{\i}sal h{\i}z (\code{angular\_z}) bilgisini ayn{\i} anda ta\c{s}{\i}d{\i}\u{g}{\i}ndan \code{DEOS\_NODE\_CAN\_BROADCAST} (\hex{FE}) ile tek CAN-FD \c{c}er\c{c}evesinde t\"um akt\"uat\"orlere e\c{s}zamanl{\i} ula\c{s}abilir.
+\end{itemize}
+
+\section{Komut Kay{\i}t Defteri (\code{DEOS\_SERVICE\_MOTION = 0x04})}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c l c c Y}
+\toprule
+\tblhead \textbf{Cmd} & \textbf{Sembol} & \textbf{S{\i}n{\i}f} & \textbf{Boyut} & \textbf{A\c{c}{\i}klama ve Hedef D\"u\u{g}\"umler} \\
+\midrule
+\hex{01} & \code{DEOS\_CMD\_MOTION\_CMD\_VEL}        & \code{SETPOINT} & 4 B & Birle\c{s}ik ham \code{linear\_x} + \code{angular\_z} hedefi (\code{CAN\_BROADCAST} veya tekil ECU). \\
+\hex{02} & \code{DEOS\_CMD\_MOTION\_LINEAR\_VEL}     & \code{SETPOINT} & 4 B & Yaln{\i}z do\u{g}rusal h{\i}z + hedef ivme (\code{TRACTION}). \\
+\hex{03} & \code{DEOS\_CMD\_MOTION\_ANGULAR\_VEL}    & \code{SETPOINT} & 2 B & Yaln{\i}z a\c{c}{\i}sal h{\i}z (\code{STEERING} / \code{TRACTION}). \\
+\hex{04} & \code{DEOS\_CMD\_MOTION\_STEERING\_ANGLE} & \code{SETPOINT} & 4 B & Do\u{g}rudan direksiyon hedef a\c{c}{\i}s{\i} + azami d\"on\"u\c{s} h{\i}z{\i} (\code{STEERING}). \\
+\hex{05} & \code{DEOS\_CMD\_MOTION\_BRAKE}           & \code{SETPOINT} & 4 B & Do\u{g}rudan fren talebi (\%) + hedef yava\c{s}lama (\code{BRAKE}). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Tel-Seviyesi Payload Yap{\i}lar{\i} (Little-Endian)}
+
+\subsection{\hex{01} --- \code{deos\_motion\_cmd\_vel\_payload} (4 Byte)}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c c c c Y}
+\toprule
+\tblhead \textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{\"Ol\c{c}ek} & \textbf{Alan ve A\c{c}{\i}klama} \\
+\midrule
+0 & 2 B & \code{int16\_t} & $0.001\text{ m/s}$ & \code{linear\_x} --- \.{I}leri pozitif, geri negatif ($\pm 32.767\text{ m/s}$). \\
+2 & 2 B & \code{int16\_t} & $0.001\text{ rad/s}$ & \code{angular\_z} --- Sola (CCW) pozitif, sa\u{g}a (CW) negatif ($\pm 32.767\text{ rad/s}$). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{\hex{02} --- \code{deos\_motion\_linear\_vel\_payload} (4 Byte)}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c c c c Y}
+\toprule
+\tblhead \textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{\"Ol\c{c}ek} & \textbf{Alan ve A\c{c}{\i}klama} \\
+\midrule
+0 & 2 B & \code{int16\_t} & $0.001\text{ m/s}$ & \code{linear\_x} --- \.{I}leri/geri hedef h{\i}z. \\
+2 & 2 B & \code{int16\_t} & $0.01\text{ m/s}^2$ & \code{target\_accel} --- Hedef ivme profili (\code{0} = varsay{\i}lan rampa). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{\hex{03} --- \code{deos\_motion\_angular\_vel\_payload} (2 Byte)}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c c c c Y}
+\toprule
+\tblhead \textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{\"Ol\c{c}ek} & \textbf{Alan ve A\c{c}{\i}klama} \\
+\midrule
+0 & 2 B & \code{int16\_t} & $0.001\text{ rad/s}$ & \code{angular\_z} --- Sola (CCW) pozitif a\c{c}{\i}sal h{\i}z hedefi. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{\hex{04} --- \code{deos\_motion\_steering\_angle\_payload} (4 Byte)}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c c c c Y}
+\toprule
+\tblhead \textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{\"Ol\c{c}ek} & \textbf{Alan ve A\c{c}{\i}klama} \\
+\midrule
+0 & 2 B & \code{int16\_t}  & $0.01^\circ$ & \code{target\_angle} --- Sola pozitif, sa\u{g}a negatif tekerlek/direksiyon hedef a\c{c}{\i}s{\i}. \\
+2 & 2 B & \code{uint16\_t} & $0.01^\circ/\text{s}$ & \code{target\_angular\_velocity} --- Azami d\"on\"u\c{s} h{\i}z{\i} limiti (\code{0} = ECU varsay{\i}lan limiti). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{\hex{05} --- \code{deos\_motion\_brake\_payload} (4 Byte)}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c c c c Y}
+\toprule
+\tblhead \textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{\"Ol\c{c}ek} & \textbf{Alan ve A\c{c}{\i}klama} \\
+\midrule
+0 & 2 B & \code{uint16\_t} & $0.01\text{ \%}$ & \code{target\_brake\_demand} --- \code{0..10000} (\%0.00 -- \%100.00 fren talebi). \\
+2 & 2 B & \code{int16\_t} & $0.01\text{ m/s}^2$ & \code{target\_deceleration} --- \.{I}stenen yava\c{s}lama profili (\code{0} = varsay{\i}lan). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{G\"uvenlik, Eri\c{s}im Kontrol\"u ve Zaman A\c{s}{\i}m{\i}}
+\begin{itemize}
+    \item \textbf{Mod Kap{\i}s{\i} (AccessPolicy):} \code{DEOS\_NODE\_ROS\_BRIDGE} (\hex{03}) kaynakl{\i} \code{MOTION} paketleri yaln{\i}zca ara\c{c} \code{DEOS\_MODE\_AUTONOMOUS} (\hex{01}) ve \code{DEOS\_STATE\_ACTIVE} (\hex{03}) durumundayken CAN-FD hatt{\i}na aktar{\i}l{\i}r. \code{MANUAL} modda gelen \code{ROS\_BRIDGE} hareket paketleri \code{MAIN\_STM32} taraf{\i}ndan reddedilir (\code{DEOS\_FAULT\_AUTONOMY\_CMD\_IN\_MANUAL}, \hex{00B6}).
+    \item \textbf{Fail-Safe Zaman A\c{s}{\i}m{\i}:} \code{ACTIVE} durumdaki her akt\"uat\"or ECU kendi \code{CMD\_TIMEOUT\_MS} s\"uresi i\c{c}inde ge\c{c}erli bir \code{MOTION} setpoint paketi almazsa g\"uvenli duru\c{s}a ge\c{c}er ve ilgili zaman a\c{s}{\i}m{\i} ar{\i}zas{\i}n{\i} (\hex{0100}, \hex{0203}, \hex{0300}) y\"ukseltir.
+\end{itemize}
+
+\end{document}

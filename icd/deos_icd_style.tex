@@ -1,0 +1,124 @@
+% ==============================================================================
+% DEOS Protocol v2.0 (0x20) — Shared LaTeX Engineering Specification Style
+% ==============================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{colortbl}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage[colorlinks=true,linkcolor=deosNavy,urlcolor=deosBlue,citecolor=deosNavy]{hyperref}
+
+\geometry{
+    a4paper,
+    top=2.2cm,
+    bottom=2.2cm,
+    left=1.8cm,
+    right=1.8cm,
+    headheight=14pt
+}
+
+% Color Palette (Clean Technical Slate/Navy)
+\definecolor{deosNavy}{HTML}{1B365D}
+\definecolor{deosBlue}{HTML}{2B6CB0}
+\definecolor{deosTint}{HTML}{EDF2F7}
+\definecolor{deosNoteBg}{HTML}{F7FAFC}
+\definecolor{deosBorder}{HTML}{CBD5E0}
+\definecolor{deosCodeBg}{HTML}{F8FAFC}
+\definecolor{deosMuted}{HTML}{4A5568}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\renewcommand{\arraystretch}{1.22}
+
+% Section Title Styling (clean, no extra packages required)
+\makeatletter
+\renewcommand{\section}{\@startsection{section}{1}{\z@}%
+  {-2.2ex \@plus -0.6ex \@minus -.2ex}%
+  {1.0ex \@plus .2ex}%
+  {\normalfont\large\bfseries\color{deosNavy}}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{\z@}%
+  {-1.6ex \@plus -0.4ex \@minus -.2ex}%
+  {0.6ex \@plus .2ex}%
+  {\normalfont\normalsize\bfseries\color{deosBlue}}}
+\renewcommand{\subsubsection}{\@startsection{subsubsection}{3}{\z@}%
+  {-1.2ex \@plus -0.3ex \@minus -.2ex}%
+  {0.4ex \@plus .2ex}%
+  {\normalfont\small\bfseries\color{deosNavy}}}
+\makeatother
+
+% Code Listings Style
+\lstdefinestyle{deoscode}{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{deosCodeBg},
+    frame=single,
+    rulecolor=\color{deosBorder},
+    keywordstyle=\bfseries\color{deosNavy},
+    commentstyle=\itshape\color{deosMuted},
+    stringstyle=\color{deosBlue},
+    numbers=none,
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=4,
+    xleftmargin=4pt,
+    xrightmargin=4pt,
+    aboveskip=6pt,
+    belowskip=6pt,
+    columns=fullflexible
+}
+\lstset{style=deoscode}
+
+% Helper Macros
+\newcommand{\hex}[1]{\texttt{0x#1}}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\tblhead}{\rowcolor{deosTint}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\newcommand{\deosnote}[2]{%
+  \par\vspace{4pt}%
+  \noindent\fcolorbox{deosBorder}{deosNoteBg}{%
+    \begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}%
+      \small\textbf{\color{deosNavy}#1:} #2%
+    \end{minipage}%
+  }\par\vspace{4pt}%
+}
+
+% Header & Footer Macro (called after \begin{document})
+\newcommand{\deosdocsetup}[3]{%
+  % #1 = Document Code, #2 = Title, #3 = Scope
+  \pagestyle{fancy}
+  \fancyhf{}
+  \fancyhead[L]{\footnotesize\color{deosMuted}\textbf{#1} \textbar\ #2}
+  \fancyhead[R]{\footnotesize\color{deosMuted}DEOS Protocol \textbf{v2.0} (\hex{20})}
+  \fancyfoot[L]{\footnotesize\color{deosMuted}DEOS -- Dokuz Eyl\"ul Otonom Sistemler}
+  \fancyfoot[R]{\footnotesize\color{deosMuted}Sayfa \thepage\ / \pageref{LastPage}}
+  \renewcommand{\headrulewidth}{0.4pt}
+  \renewcommand{\footrulewidth}{0.4pt}
+  \thispagestyle{plain}
+
+  \begin{center}
+    {\Large\bfseries\color{deosNavy}#2}\\[4pt]
+    {\normalsize\color{deosMuted}#3}\\[8pt]
+  \end{center}
+  \begin{center}
+    \small
+    \begin{tabularx}{\textwidth}{>{\bfseries}l Y >{\bfseries}l Y}
+      \toprule
+      \tblhead Dok\"uman Kodu: & \code{#1} & Protokol S\"ur\"um\"u: & \textbf{v2.0 (\hex{20})} \\
+      Dok\"uman S\"ur\"um\"u: & v2.0 & Durum: & Y\"ur\"url\"ukte / Onayland\i \\
+      Yazar: & Emir Arkal\i\ (\code{emirarkali07@gmail.com}) & Tarih: & 24 Aral\i k 2026 \\
+      \bottomrule
+    \end{tabularx}
+  \end{center}
+  \vspace{4pt}
+}

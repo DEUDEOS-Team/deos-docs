@@ -1,195 +1,73 @@
 \documentclass[a4paper,10pt]{article}
-
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage{geometry}
-\usepackage{booktabs}
-\usepackage{array}
-\usepackage{tabularx}
-\usepackage{longtable}
-\usepackage{listings}
-\usepackage{xcolor}
-\usepackage[hidelinks]{hyperref}
-\usepackage{amsmath}
-
-\geometry{
-    a4paper,
-    top=1.8cm,
-    bottom=1.8cm,
-    left=1.8cm,
-    right=1.8cm
-}
-
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{5pt}
-\renewcommand{\arraystretch}{1.18}
-
-\lstdefinestyle{cstyle}{
-    language={[ANSI]C},
-    basicstyle=\ttfamily\small,
-    keywordstyle=\bfseries,
-    commentstyle=\itshape,
-    numbers=left,
-    numberstyle=\tiny,
-    numbersep=7pt,
-    frame=single,
-    breaklines=true,
-    showstringspaces=false,
-    tabsize=4
-}
-
-\newcommand{\hex}[1]{\texttt{0x#1}}
-\newcommand{\code}[1]{\texttt{#1}}
-
-\title{\textbf{DEOS CAN-FD Transport Adapter ICD}\\
-\large Sürüm 1.2 -- Fiziksel CAN-FD Taşıma Katmanı}
-\author{\textbf{Emir Arkalı} (\href{mailto:emirarkali07@gmail.com}{emirarkali07@gmail.com})\\DEOS -- Dokuz Eylül Otonom Sistemler}
-\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 26 Kasım 2026}
+\input{deos_icd_style.tex}
 
 \begin{document}
-\maketitle
+\deosdocsetup{DOC-ICD-TRP-CANFD-006}{DEOS CAN-FD Transport Adapter ICD}{Fiziksel CAN-FD Ta\c{s}{\i}ma Katman{\i} (29-Bit ID, BRS, DLC, Acil Kuyruk)}
+
+\section{Giri\c{s} ve Fiziksel Katman Parametreleri}
+DEOS ara\c{c} i\c{c}i ana omurga haberle\c{s}mesi \textbf{CAN-FD (ISO 11898-1:2015)} \"uzerinde \c{c}al{\i}\c{s}{\i}r. Ta\c{s}{\i}y{\i}c{\i} ID'si \code{DEOS\_TRANSPORT\_CAN\_FD = 0x01}'dir.
 
 \begin{center}
 \small
-\begin{tabularx}{\textwidth}{ll lX}
+\begin{tabularx}{\textwidth}{l l Y}
 \toprule
-\textbf{Doküman Tipi:} & Interface Control Document (ICD) & \textbf{Doküman Kodu:} & \code{DOC-ICD-TRP-CANFD-005} \\
-\textbf{Doküman Sürümü:} & Sürüm 1.2 & \textbf{Protokol Sürümü:} & v1.2 (\hex{12}) -- Medya Bağımsız \\
-\textbf{Yazar:} & Emir Arkalı (\texttt{emirarkali07@gmail.com}) & \textbf{Son Değiştiren:} & Emir Arkalı \\
-\textbf{İlk Yayın Tarihi:} & 28 Eylül 2026 & \textbf{Son Revizyon Tarihi:} & 26 Kasım 2026 \\
-\textbf{Durum:} & Yürürlükte / Onaylandı & \textbf{Taşıma / Kapsam:} & CAN-FD Taşıma Adaptörü (29-bit ID, DLC, BRS) \\
+\tblhead \textbf{Parametre} & \textbf{De\u{g}er} & \textbf{A\c{c}{\i}klama} \\
+\midrule
+Nominal (Arbitration) Bitrate & \code{500 kbps} & \code{DEOS\_CANFD\_NOMINAL\_BITRATE = 500000} \\
+Data Phase Bitrate (BRS)      & \code{2 Mbps}   & \code{DEOS\_CANFD\_DATA\_BITRATE = 2000000} \\
+Identifier Format{\i}         & 29-bit Extended & \code{CAN\_FRAME\_IDE | CAN\_FRAME\_FDF | CAN\_FRAME\_BRS} \\
+Maksimum Semantik Payload     & 60 Byte         & 4 B ortak ba\c{s}l{\i}k + 60 B payload = 64 B (tek CAN-FD \c{c}er\c{c}evesi) \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-\subsection*{Doküman Revizyon Geçmişi}
+\section{29-Bit Extended CAN Identifier Yerle\c{s}imi}
+
+Evrensel 9+N baytl{\i}k DEOS \c{c}er\c{c}evesinin y\"onlendirme ve \"oncelik alanlar{\i} donan{\i}msal bus arbitration ve kabul filtresi i\c{c}in 29-bit CAN ID'ye haritalan{\i}r:
+
 \begin{center}
 \small
-\begin{tabularx}{\textwidth}{c c l X}
+\begin{tabularx}{\textwidth}{c l c c Y}
 \toprule
-\textbf{Revizyon} & \textbf{Tarih} & \textbf{Yazar / Değiştiren} & \textbf{Açıklama} \\
+\tblhead \textbf{Bitler} & \textbf{Alan} & \textbf{Geni\c{s}lik} & \textbf{Aral{\i}k (v2.0)} & \textbf{A\c{c}{\i}klama} \\
 \midrule
-v0.3 & 28 Eylül 2026 & Emir Arkalı & İlk taslak ve monolitik ICD v0.3 tanımı. \\
-v1.0 & 04 Ekim 2026 & Emir Arkalı & Modüler CAN-FD taşıma adaptörü ayrımı. \\
-v1.1 & 13 Ekim 2026 & Emir Arkalı & Sürüm 1.1 standardizasyonu, Evrensel Çerçeve dönüşüm mekanizması entegrasyonu ve kurumsal üstveri eklemesi. \\
-v1.2 & 26 Kasım 2026 & Emir Arkalı & Protokol v1.2 (\hex{12}) geçişi ve ortak başlık sürüm güncellemesi. \\
+28--26 & \code{Priority}         & 3 bit & \hex{0}--\hex{7}   & Arbitration \"onceli\u{g}i (\hex{0} EMERGENCY en y\"uksek) \\
+25--22 & \code{Message Class}    & 4 bit & \hex{0}--\hex{5}   & \code{SETPOINT}(0), \code{COMMAND}(1), \code{EVENT}(2), \code{STATUS}(3), \code{REQUEST}(4), \code{RESPONSE}(5) \\
+21--16 & \code{Service ID}       & 6 bit & \hex{00}--\hex{0A} & 6-bit (64 servis kapasitesi); v2.0'da 11 servis kullan{\i}l{\i}r \\
+15--8  & \code{Destination Node} & 8 bit & \hex{00}--\hex{FF} & Hedef d\"u\u{g}\"um adresi (\hex{FE}/\hex{FF} broadcast) \\
+7--0   & \code{Source Node}      & 8 bit & \hex{00}--\hex{FF} & Kaynak d\"u\u{g}\"um adresi \\
 \bottomrule
 \end{tabularx}
 \end{center}
-\vspace{0.8em}
-
-\section{Giriş ve Kapsam}
-
-DEOS protokolü medya bağımsız (medya agnostik) bir mimariye sahiptir. Araç içi ana omurga haberleşmesi olarak ise \textbf{CAN-FD (Controller Area Network Flexible Data-Rate)} fiziksel katmanı ve veri bağı (Data Link) katmanı kullanılır.
-
-Bu doküman, medyanın üstündeki soyut DEOS Evrensel Çerçevesi'nin (\code{Universal DEOS Transport Frame}) CAN-FD donanımı üzerinde nasıl temsil edildiğini, 29-bit Extended Identifier bit yerleşimini, CAN-FD DLC yuvarlama ve doldurma (padding) kurallarını, Bit Rate Switching (BRS) ve filtreleme kurallarını tanımlar.
-
-\subsection{Evrensel Çerçeveden CAN-FD'ye Dönüşüm}
-
-Çekirdek protokolde tanımlanan standart 9+N baytlık Evrensel Çerçeve (Universal Frame), CAN-FD omurgasına aktarılırken iki parçaya ayrıştırılır:
-\begin{enumerate}
-    \item \textbf{29-bit CAN Identifier (Arbitration Alanı):} Byte 0 (\code{Destination Node}), Byte 1 (\code{Source Node}), Byte 2 (\code{Priority}), Byte 4 (\code{Message Class}) ve Byte 5 (\code{Service ID}) alanları donanımsal bus arbitration ve filtreleme amacıyla 29-bit Extended ID'ye dönüştürülür.
-    \item \textbf{CAN-FD Veri Alanı (Payload):} Byte 3 (\code{Version}), Byte 7 (\code{Sequence}), Byte 6 (\code{Command}), Byte 8 (\code{Payload Length}) ve ardından gelen dinamik $N$ bayt \code{Payload} doğrudan CAN-FD frame'inin veri alanına yazılır.
-\end{enumerate}
-
-\section{29-bit Extended CAN Identifier Yapısı}
-
-DEOS protokolü standart (11-bit) yerine 29-bit Extended CAN Identifier kullanır. Standart DEOS mesajındaki yönlendirme ve öncelik alanları doğrudan 29-bitlik bu kimlik alanına haritalanır:
-
-\begin{center}
-\begin{tabular}{c c c c c}
-\toprule
-\textbf{Bitler} & \textbf{Alan Adı} & \textbf{Boyut} & \textbf{Açıklama} \\
-\midrule
-28--26 & \code{Priority} & 3 bit & Arbitration önceliği (\hex{0} en yüksek, \hex{7} en düşük) \\
-25--22 & \code{Message Class} & 4 bit & Mesaj davranış sınıfı (\hex{1} COMMAND, \hex{2} RESPONSE ..) \\
-21--16 & \code{Service ID} & 6 bit & Fonksiyonel servis kimliği (\hex{00} SYSTEM .. \hex{08} LIGHTING) \\
-15--8  & \code{Destination Node} & 8 bit & Hedef düğüm adresi (\hex{00} -- \hex{FF}) \\
-7--0   & \code{Source Node} & 8 bit & Kaynak düğüm adresi (\hex{00} -- \hex{FF}) \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-Toplam uzunluk:
-\[
-3 + 4 + 6 + 8 + 8 = 29 \text{ bit}
-\]
-
-\subsection{CAN Identifier Kodlama Formülü}
-
-C/C++ sürücü katmanında (\code{deos\_can\_id\_encode}) bu 29-bit kimlik şu şekilde bit kaydırmalarıyla hesaplanır:
 
 \[
-\text{CAN\_ID} = (P \ll 26) \;|\; (C \ll 22) \;|\; (S \ll 16) \;|\; (D \ll 8) \;|\; SRC
+\text{CAN\_ID} = (P \ll 26) \mid (C \ll 22) \mid (S \ll 16) \mid (D \ll 8) \mid \text{SRC}
 \]
 
-Burada:
-\begin{itemize}
-    \item \(P\): \code{Priority} (3 bit),
-    \item \(C\): \code{Message Class} (4 bit),
-    \item \(S\): \code{Service ID} (6 bit),
-    \item \(D\): \code{Destination Node} (8 bit),
-    \item \(SRC\): \code{Source Node} (8 bit) değeridir.
-\end{itemize}
+\deosnote{S{\i}n{\i}f S{\i}ralamas{\i} ve Arbitration}{v2.0'da \code{Message Class} numaralar{\i} ger\c{c}ek zamanl{\i} \"onceli\u{g}e g\"ore s{\i}ral{\i}d{\i}r: ayn{\i} \code{Priority} i\c{c}inde \code{SETPOINT} (\hex{0}) ve \code{COMMAND} (\hex{1}), \code{REQUEST} (\hex{4}) ve \code{RESPONSE} (\hex{5}) paketlerine kar\c{s}{\i} CAN arbitration'{\i} do\u{g}al olarak kazan{\i}r.}
 
-\subsection{Arbitration ve Öncelik Davranışı}
-
-CAN bus seviyesinde dominant bit (\code{0}), resesif bitten (\code{1}) üstündür. Bu sebeple sayısal olarak daha küçük olan CAN-ID hat üzerinde çatışmayı (arbitration) kazanır:
-\begin{itemize}
-    \item \code{Priority = 0} (\code{DEOS\_PRIO\_EMERGENCY}) en yüksek hat önceliğine sahiptir.
-    \item \code{Priority = 5} (\code{DEOS\_PRIO\_NETWORK}) düşük hat önceliğine sahiptir.
-\end{itemize}
-
-\section{CAN-FD Veri Alanı Formatı (Data Field Layout)}
-
-CAN-FD çerçevesinin veri alanında (Payload alanı) sabit 4 baytlık ortak başlık (\code{DEOS Common Header}) ve ardından komut verisi taşınır:
+\section{CAN-FD Veri Alan{\i} (Data Field Layout)}
 
 \begin{center}
-\begin{tabular}{c c c l}
+\small
+\begin{tabularx}{\textwidth}{c l c Y}
 \toprule
-\textbf{Byte Ofset} & \textbf{Alan Adı} & \textbf{Boyut} & \textbf{Açıklama} \\
+\tblhead \textbf{Byte Ofset} & \textbf{Alan} & \textbf{Boyut} & \textbf{A\c{c}{\i}klama} \\
 \midrule
-0 & \code{Version} & 1 Byte & Protokol sürümü (\hex{12} = v1.2) \\
-1 & \code{Sequence} & 1 Byte & Düğüm bazlı artan mesaj takip sayacı \\
-2 & \code{Command} & 1 Byte & İlgili servise ait komut kodu \\
-3 & \code{Length} & 1 Byte & Arkadan gelen geçerli payload boyutu ($N$, 0--60 bayt) \\
-\midrule
-4 .. (4+$N$-1) & \code{Payload} & $N$ Byte & Komuta özel gerçek veri içeriği \\
+0 & \code{Version}  & 1 B & Protokol s\"ur\"um\"u (\hex{20} = v2.0). Farkl{\i} de\u{g}erler reddedilir. \\
+1 & \code{Sequence} & 1 B & D\"u\u{g}\"um bazl{\i} artan s{\i}ra sayac{\i} (\code{0..255}). \\
+2 & \code{Command}  & 1 B & \.{I}lgili servise ait komut ID'si. \\
+3 & \code{Length}   & 1 B & Ge\c{c}erli semantik payload boyutu ($N \in [0, 60]$). \\
+4..$(3+N)$ & \code{Payload} & $N$ B & Little-Endian komuta \"ozel veri baytlar{\i}. \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{center}
 
-\section{CAN-FD DLC, Padding ve BRS Kuralları}
-
-\subsection{DLC Yuvarlama (DLC Rounding)}
-
-CAN-FD standardı 8 bayttan sonra doğrudan her bayt uzunluğunu desteklemez; veri boyutu yalnızca \textbf{12, 16, 20, 24, 32, 48 veya 64} bayt olabilir.
-
-DEOS protokolünde:
+\section{DLC Yuvarlama, Padding ve Acil TX Kuyru\u{g}u}
 \begin{itemize}
-    \item \textbf{Length (Byte 3):} Yalnızca semantik payload bayt sayısını ifade eder (Örn: Far için 1 bayt).
-    \item \textbf{DLC (Data Length Code):} Toplam semantik boyut ($4 + N$) en yakın geçerli CAN-FD boyutuna yuvarlanır.
-    \item \textbf{Padding (Doldurma):} Yuvarlama nedeniyle arta kalan boş baytlar \hex{00} ile doldurulur ve alıcı yazılım tarafından dikkate alınmaz.
-\end{itemize}
-
-\subsection{Bit Rate Switching (BRS)}
-
-Tüm DEOS CAN-FD paketlerinde:
-\begin{itemize}
-    \item \code{CAN\_FRAME\_IDE} (29-bit Extended ID),
-    \item \code{CAN\_FRAME\_FDF} (CAN-FD Formatı),
-    \item \code{CAN\_FRAME\_BRS} (Bit Rate Switch: Veri fazında yüksek hıza geçiş)
-\end{itemize}
-bayrakları aktiftir.
-
-\section{Donanımsal Filtreleme (Hardware Filtering)}
-
-Her düğümün CAN kontrolcüsü (STM32 FDCAN vb.), işlemciyi gereksiz kesmelerden (interrupt storm) korumak için donanımsal kabul filtreleri (acceptance filters) kullanır:
-\begin{itemize}
-    \item \textbf{Unicast Filtresi:} Destination = Kendi Node ID'si olan paketler kabul edilir.
-    \item \textbf{CAN Broadcast Filtresi:} Destination = \hex{FE} (\code{DEOS\_NODE\_CAN\_BROADCAST}) olan paketler kabul edilir.
-    \item \textbf{Global Broadcast Filtresi:} Destination = \hex{FF} (\code{DEOS\_NODE\_GLOBAL\_BROADCAST}) olan paketler kabul edilir.
-    \item Diğer tüm paketler donanım seviyesinde sessizce elenir.
+    \item \textbf{DLC Yuvarlama:} CAN-FD 8 bayttan sonra yaln{\i}zca \code{12, 16, 20, 24, 32, 48, 64} bayt destekler. Toplam semantik uzunluk $(4 + N)$ bir \"ust ge\c{c}erli CAN-FD DLC'sine yuvarlan{\i}r; artan padding baytlar{\i} \hex{00} ile doldurulur. Al{\i}c{\i} yaln{\i}zca Byte 3 (\code{Length}) kadar bayt{\i} i\c{s}ler.
+    \item \textbf{Acil Kuyruk \.{I}zolasyonu:} \code{lib/deos\_transport\_can} iki ayr{\i} TX kuyru\u{g}u i\c{s}letir: \code{DEOS\_PRIO\_EMERGENCY} (0) i\c{c}in \"ozel y\"uksek \"oncelikli kuyruk ve di\u{g}er t\"um trafik i\c{c}in standart kuyruk. Standart kuyruk dolsa dahi E-STOP / \code{SAFE} / \code{FAULT} paketleri blo\u{g}a tak{\i}lmaz; acil kuyruk dolarsa en eski acil paket tahliye edilir ve \code{DEOS\_FAULT\_CAN\_EMERG\_TX\_QUEUE\_FULL} (\hex{0048}) \"uretilir.
+    \item \textbf{Donan{\i}msal RX Filtreleme:} Her STM32 FDCAN d\"u\u{g}\"um\"u yaln{\i}zca kendi mant{\i}ksal Node ID'sini (Gateway i\c{c}in t\"um bar{\i}nd{\i}r{\i}lan ID'ler), \code{CAN\_BROADCAST} (\hex{FE}) ve \code{GLOBAL\_BROADCAST} (\hex{FF}) hedeflerini kabul eden donan{\i}msal maske filtreleri kurar.
 \end{itemize}
 
 \end{document}

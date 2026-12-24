@@ -1,5 +1,5 @@
 # DEOS Sistem Mimarisi: Fonksiyonel Ayrım ve Sorumluluk Matrisi (Functional Split)
-**Sürüm:** `v0.2`
+**Sürüm:** `v2.0` (DEOS Protocol `0x20`)
 **Tarih:** 24 Aralık 2026
 **Yazar:** Emir Arkalı (`emirarkali07@gmail.com`)  
 **Kapsam:** ROS 2 Otonom Sürüş, Ağ Köprüsü, Main STM32 (VCU), Aktüatör ECU'ları ve BMS Gateway
@@ -21,7 +21,7 @@ Temel amaç; **Otonom Sürüş (ROS 2 / IPC)**, **Merkezi Araç Kontrolcüsü (M
                                     ▼ UDP 5001
 ┌────────────────────────────────────────────────────────────────────────┐
 │             KATMAN 2: AĞ KÖPRÜSÜ (deos_ros_bridge)                     │
-│  Saf Fixed-Point Passthrough (MOTION 0x09 / CMD_VEL), 200ms Bekçi      │
+│  Saf Fixed-Point Passthrough (MOTION 0x04 / CMD_VEL), 200ms Bekçi      │
 └───────────────────────────────────┬────────────────────────────────────┘
                                     │ DEOS Frame (Length + Header + Payload)
                                     ▼ UDP 5001
@@ -65,14 +65,14 @@ Temel amaç; **Otonom Sürüş (ROS 2 / IPC)**, **Merkezi Araç Kontrolcüsü (M
 * **Kural:** ROS 2 otonom planlayıcısı periyodik lamba açıp kapatma (1 Hz yanıp sönme) **yapmaz**. Ağ trafiği bu tür rutinlerle meşgul edilmez.
 * **Akış:**
   1. ROS 2 `/vehicle/signals/right` topic'ine `true` basar (`On Change`).
-  2. `deos_ros_bridge`, UDP 5001 üzerinden Main STM32'ye `DEOS_CMD_LIGHTING_TURN_ON(DEOS_LIGHT_TURN_RIGHT)` komutunu fırlatır.
+  2. `deos_ros_bridge`, UDP 5001 üzerinden Main STM32'ye (`0x01`) `DEOS_SERVICE_LIGHTING (0x0A) / DEOS_CMD_LIGHTING_SET_LIGHT (0x02)` (`light_id = DEOS_LIGHT_TURN_RIGHT`, `state = 1`) komutunu gönderir.
   3. Main STM32 üzerindeki `LedController`, dahili donanımsal timer ile sağ sinyali 1 Hz periyotla (%50 duty) yakıp söndürür.
   4. Sürüş tamamlandığında ROS 2 `false` basar ve STM32 donanımı kapatır.
 
 ### 3.2. Kinematik vs Motor Sürücü Sınırı
 * **Kural:** ROS 2 aracı tek bir rijit cisim olarak modelleyerek doğrusal hız ($v = \text{linear.x}$) ve açısal sapma hızı ($\omega = \text{angular.z}$) üretir. `deos_ros_bridge` hiçbir matematiksel/kinematik dönüşüm yapmaz.
 * **Akış:**
-  1. `deos_ros_bridge`, `linear.x` ($0.001\text{ m/s}$, işaretli `int16_t`) ve `angular.z` ($0.001\text{ rad/s}$, işaretli `int16_t`) değerlerini tek bir 4 baytlık `DEOS_SERVICE_MOTION (0x09) / DEOS_CMD_MOTION_CMD_VEL (0x01)` paketine yerleştirir.
+  1. `deos_ros_bridge`, `linear.x` ($0.001\text{ m/s}$, işaretli `int16_t`) ve `angular.z` ($0.001\text{ rad/s}$, işaretli `int16_t`) değerlerini tek bir 4 baytlık `DEOS_SERVICE_MOTION (0x04) / DEOS_CMD_MOTION_CMD_VEL (0x01)` (`DEOS_CLASS_SETPOINT`) paketine yerleştirir.
   2. Paket `DEOS_NODE_CAN_BROADCAST (0xFE)` hedefine gönderilir; Main STM32 bunu CAN-FD omurgasına aktarır.
   3. Traction, Steering ve Brake ECU'ları aynı çerçevede hem gidiş hızı hem dönüş hızı bilgisini alır; Ackermann açısı, tork/fren harmanlama ve hız kontrolünü kendi mekanik parametreleriyle yerel olarak uygular.
   4. Her ECU kendi içindeki PID/FOC motor sürücüsüyle aktüatör kontrolünü yürütür. Otonom taraf motor akım/voltajından soyutlanmıştır.
@@ -109,7 +109,7 @@ $$\text{Donanımsal E-STOP} > \text{Yer Kontrolü (LoRa)} > \text{Sistem Arızas
 
 ## 5. Sonuç ve Geliştirme Yol Haritası
 
-Bu fonksiyonel dağılım belgesi erken geliştirme aşaması (`v0.1-DRAFT`) için hazırlanmıştır. 
+Bu fonksiyonel dağılım belgesi **DEOS Protokol v2.0 (`0x20`)** mimarisi için güncel sorumluluk sınırlarını tanımlar.
 
 Sistem dinamik test aşamasına geçtikçe:
 1. Ackermann kinematiğinde kayma oranları (Slip angle compensation),

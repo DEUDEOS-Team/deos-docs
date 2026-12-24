@@ -1,0 +1,66 @@
+\documentclass[a4paper,10pt]{article}
+\input{deos_icd_style.tex}
+
+\begin{document}
+\deosdocsetup{DOC-ICD-SRV-IMU-014}{DEOS IMU Sensor Service ICD}{IMU Servisi (\hex{09}) --- Ba\u{g}{\i}ms{\i}z Eksen Telemetrisi ve GY-85 9-DOF Donan{\i}m Aray\"uz\"u}
+
+\section{Mimari ve Bar{\i}nd{\i}rma (Hosting)}
+\code{DEOS\_SERVICE\_IMU} (\hex{09}), DEOS Protokol v2.0 (\hex{20}) ile sens\"or verilerini ta\c{s}{\i}yan ba\u{g}{\i}ms{\i}z bir alan servisi olarak tan{\i}mlanm{\i}\c{s}t{\i}r.
+\begin{itemize}
+    \item \textbf{Mant{\i}ksal D\"u\u{g}\"um Adresi:} \code{DEOS\_NODE\_IMU} (\hex{13}) --- mevcut ara\c{c} donan{\i}m{\i}nda \code{DEOS\_NODE\_MAIN\_STM32} (\hex{01}) \"uzerinde sanal d\"u\u{g}\"um (\textit{hosted virtual node}) olarak bar{\i}nd{\i}r{\i}l{\i}r; gelecekte ayr{\i} bir MCU'ya ta\c{s}{\i}nd{\i}\u{g}{\i}nda tel protokol\"u de\u{g}i\c{s}mez.
+    \item \textbf{Fiziksel Sens\"or (GY-85 / I2C1):} ADXL345 ivme\"ol\c{c}er (\hex{53}), ITG3205 jiroskop (\hex{68}) ve HMC5883L/QMC5883L manyetometre (\hex{1E}/\hex{0D}). Manyetometre alg{\i}lanmazsa 6-DOF olarak \c{c}al{\i}\c{s}maya devam eder (\code{DEOS\_FAULT\_IMU\_MAG\_NOT\_FOUND}, \hex{0603}).
+    \item \textbf{Se\c{c}ici Sorgu Avantaj{\i}:} \.{I}stemciler t\"um 9-DOF verisini tek pakette (\code{ALL\_DATA}, 18 B) alabilece\u{g}i gibi bant geni\c{s}li\u{g}i tasarrufu i\c{c}in yaln{\i}zca \code{ACCEL}, \code{GYRO} veya \code{MAG} eksenine (6 B) abone olabilir.
+\end{itemize}
+
+\section{Komut Kay{\i}t Defteri (\code{DEOS\_SERVICE\_IMU = 0x09})}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c l c c Y}
+\toprule
+\tblhead \textbf{Cmd} & \textbf{Sembol} & \textbf{S{\i}n{\i}f} & \textbf{Payload} & \textbf{A\c{c}{\i}klama} \\
+\midrule
+\hex{01} & \code{DEOS\_CMD\_IMU\_ALL\_DATA} & \code{REQUEST} / \code{STATUS} & 0 B $\rightarrow$ 18 B & Birle\c{s}ik 9-DOF veri (Accel + Gyro + Mag). \\
+\hex{02} & \code{DEOS\_CMD\_IMU\_ACCEL}     & \code{REQUEST} / \code{STATUS} & 0 B $\rightarrow$ 6 B  & Yaln{\i}z 3-eksen do\u{g}rusal ivme ($0.01\text{ m/s}^2$). \\
+\hex{03} & \code{DEOS\_CMD\_IMU\_GYRO}      & \code{REQUEST} / \code{STATUS} & 0 B $\rightarrow$ 6 B  & Yaln{\i}z 3-eksen a\c{c}{\i}sal h{\i}z ($0.01^\circ/\text{s}$). \\
+\hex{04} & \code{DEOS\_CMD\_IMU\_MAG}       & \code{REQUEST} / \code{STATUS} & 0 B $\rightarrow$ 6 B  & Yaln{\i}z 3-eksen manyetik alan ($0.1\ \mu\text{T}$). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Tel-Seviyesi Payload Yap{\i}lar{\i} (Little-Endian)}
+
+\subsection{\hex{01} --- \code{deos\_imu\_all\_payload} (18 Byte)}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c c c c Y}
+\toprule
+\tblhead \textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{\"Ol\c{c}ek} & \textbf{Alanlar} \\
+\midrule
+0--5   & 6 B & \code{int16\_t[3]} & $0.01\text{ m/s}^2$    & \code{accel\_x, accel\_y, accel\_z} \\
+6--11  & 6 B & \code{int16\_t[3]} & $0.01^\circ/\text{s}$  & \code{gyro\_x, gyro\_y, gyro\_z} \\
+12--17 & 6 B & \code{int16\_t[3]} & $0.1\ \mu\text{T}$     & \code{mag\_x, mag\_y, mag\_z} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{\hex{02} / \hex{03} / \hex{04} --- \code{deos\_imu\_vec3\_payload} (6 Byte)}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c c c Y}
+\toprule
+\tblhead \textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{Alan ve Birim} \\
+\midrule
+0 & 2 B & \code{int16\_t} & \code{x} (\code{ACCEL}: $0.01\text{ m/s}^2$ \textbar\ \code{GYRO}: $0.01^\circ/\text{s}$ \textbar\ \code{MAG}: $0.1\ \mu\text{T}$) \\
+2 & 2 B & \code{int16\_t} & \code{y} \\
+4 & 2 B & \code{int16\_t} & \code{z} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Kalibrasyon ve Ar{\i}za Kodlar{\i}}
+\begin{itemize}
+    \item \textbf{Kalibrasyon (\code{DEOS\_SERVICE\_CALIBRATION = 0x02}):} \hex{40} (\code{DEOS\_CAL\_ROUTINE\_IMU\_STATIC\_BIAS}), \hex{41} (\code{DEOS\_CAL\_ROUTINE\_IMU\_MAG\_HARD\_IRON}).
+    \item \textbf{Ar{\i}zalar (\hex{0600}--\hex{0604}):} \code{I2C\_BUS\_ERROR}, \code{ACCEL\_NOT\_FOUND}, \code{GYRO\_NOT\_FOUND}, \code{MAG\_NOT\_FOUND}, \code{READ\_FAILED}.
+\end{itemize}
+
+\end{document}

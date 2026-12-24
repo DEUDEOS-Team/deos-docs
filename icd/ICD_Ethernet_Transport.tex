@@ -1,177 +1,98 @@
 \documentclass[a4paper,10pt]{article}
-
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage{geometry}
-\usepackage{tabularx}
-\usepackage{booktabs}
-\usepackage{listings}
-\usepackage{xcolor}
-\usepackage{amsmath}
-\usepackage[hidelinks]{hyperref}
-
-\geometry{
-    a4paper,
-    top=2cm,
-    bottom=2cm,
-    left=2cm,
-    right=2cm
-}
-
-\newcommand{\hex}[1]{\texttt{0x#1}}
-\newcommand{\code}[1]{\texttt{#1}}
-
-\lstdefinestyle{cstyle}{
-    language={[ANSI]C},
-    basicstyle=\ttfamily\small,
-    keywordstyle=\bfseries,
-    commentstyle=\itshape,
-    numbers=left,
-    numberstyle=\tiny,
-    numbersep=7pt,
-    frame=single,
-    breaklines=true,
-    showstringspaces=false,
-    tabsize=4
-}
-
-\title{\textbf{DEOS Ethernet Transport Adapter (Connected-UDP) ICD}\\
-\large Sürüm 1.3 -- ROS 2 Bridge (UDP Port 5001) Arayüzü}
-\author{\textbf{Emir Arkalı} (\href{mailto:emirarkali07@gmail.com}{emirarkali07@gmail.com})\\DEOS -- Dokuz Eylül Otonom Sistemler}
-\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 20 Aralık 2026}
+\input{deos_icd_style.tex}
 
 \begin{document}
+\deosdocsetup{DOC-ICD-TRP-ETH-007}{DEOS Ethernet Transport Adapter (Connected-UDP) ICD}{ROS 2 Bridge Aray\"uz\"u (UDP Port 5001, \code{DEOS\_TRANSPORT\_ETH\_ROS\_BRIDGE = 0x03})}
 
-\maketitle
+\section{Giri\c{s} ve Kapsam}
+Ara\c{c} Ana Kontrolc\"us\"u (\code{DEOS\_NODE\_MAIN\_STM32}, \hex{01}) \"uzerindeki Ethernet MAC/PHY aray\"uz\"u, TCP kapal{\i} (\code{CONFIG\_NET\_TCP=n}) olacak \c{c}ekilde deterministik tek bir \textbf{Connected-UDP} kanal{\i} sunar. Bu kanal, g\"om\"ul\"u Linux / Raspberry Pi \"uzerindeki \code{deos\_ros\_bridge} (\code{DEOS\_NODE\_ROS\_BRIDGE}, \hex{03}) ile d\"u\c{s}\"uk gecikmeli, \c{c}ift y\"onl\"u DEOS Protokol v2.0 (\hex{20}) haberle\c{s}mesini ta\c{s}{\i}r.
 
+Yerel operat\"or te\c{s}his aray\"uz\"u User USB CDC ACM (\code{DEOS\_TRANSPORT\_USB\_CDC = 0x02}) \"uzerinden \c{c}al{\i}\c{s}{\i}r; eski Textual/TCP (Port 5000) katman{\i} tamamen kald{\i}r{\i}lm{\i}\c{s}t{\i}r.
+
+\section{A\u{g} ve Soket Parametreleri}
 \begin{center}
 \small
-\begin{tabularx}{\textwidth}{ll lX}
+\begin{tabularx}{\textwidth}{l l Y}
 \toprule
-\textbf{Doküman Tipi:} & Interface Control Document (ICD) & \textbf{Doküman Kodu:} & \code{DOC-ICD-TRP-ETH-006} \\
-\textbf{Doküman Sürümü:} & Sürüm 1.3 & \textbf{Protokol Sürümü:} & v1.2 (\hex{12}) -- Medya Bağımsız \\
-\textbf{Yazar:} & Emir Arkalı (\texttt{emirarkali07@gmail.com}) & \textbf{Son Değiştiren:} & Emir Arkalı \\
-\textbf{İlk Yayın Tarihi:} & 28 Eylül 2026 & \textbf{Son Revizyon Tarihi:} & 20 Aralık 2026 \\
-\textbf{Durum:} & Yürürlükte / Onaylandı & \textbf{Taşıma / Kapsam:} & Connected-UDP (Port 5001, \code{CONFIG\_NET\_TCP=n}) \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\subsection*{Doküman Revizyon Geçmişi}
-\begin{center}
-\small
-\begin{tabularx}{\textwidth}{c c l X}
-\toprule
-\textbf{Revizyon} & \textbf{Tarih} & \textbf{Yazar / Değiştiren} & \textbf{Açıklama} \\
+\tblhead \textbf{Parametre} & \textbf{De\u{g}er} & \textbf{A\c{c}{\i}klama} \\
 \midrule
-v0.3 & 28 Eylül 2026 & Emir Arkalı & İlk taslak ve monolitik ICD v0.3 tanımı. \\
-v1.0 & 04 Ekim 2026 & Emir Arkalı & TCP/Ethernet adaptörü bağımsız doküman oluşturuldu. \\
-v1.1 & 13 Ekim 2026 & Emir Arkalı & Sürüm 1.1 standardizasyonu. Yerel ROS 2 UDP Bridge (Port 5001) taşıma katmanı entegre edildi; Textual ve ROS Bridge Node ID eşleşmeleri düzeltildi. \\
-v1.2 & 26 Kasım 2026 & Emir Arkalı & Protokol v1.2 (\hex{12}) geçişi ve sıkı çerçeve uzunluk/sürüm doğrulaması. \\
-v1.3 & 20 Aralık 2026 & Emir Arkalı & TCP ve Textual (Port 5000 / \code{DEOS\_TRANSPORT\_ETH\_TEXTUAL}) kaldırıldı (yerel teşhis User USB CDC ACM'ye taşındı); ROS 2 Bridge Connected-UDP (\code{192.168.1.10:5001} $\leftrightarrow$ \code{192.168.1.20:5001}, \code{SO\_SNDTIMEO=50 ms}) ve 9-bayt Evrensel Çerçeve başlığıyla birebir hizalandı. \\
+Protokol & Connected-UDP & \code{SOCK\_DGRAM} (\code{zsock\_bind} + \code{zsock\_connect}) \\
+Main STM32 IP : Port & \code{192.168.1.10:5001} & \code{DEOS\_NODE\_MAIN\_STM32} (\hex{01}) \\
+ROS 2 Bridge IP : Port & \code{192.168.1.20:5001} & \code{DEOS\_NODE\_ROS\_BRIDGE} (\hex{03}) \\
+TX Zaman A\c{s}{\i}m{\i} & \code{SO\_SNDTIMEO = 50 ms} & Kablo kopmas{\i}/ARP gecikmesinde TX bloklanmas{\i}n{\i} \"onler \\
+Veri B\"ut\"unl\"u\u{g}\"u & L2 FCS + UDP Checksum & Yaz{\i}l{\i}msal CRC16 veya magic bayt gerekmez \\
 \bottomrule
 \end{tabularx}
 \end{center}
-\vspace{0.8em}
 
-\section{Giriş ve Kapsam}
-Bu doküman, DEOS ağındaki Araç Ana Kontrolcüsü (\code{DEOS\_NODE\_MAIN\_STM32}, \hex{03}) üzerinde koşan Ethernet taşıma katmanının kurallarını ve çerçeve (framing) yapısını tanımlar.
+\section{UDP Datagram \c{C}er\c{c}eve Format{\i}}
+Her UDP datagram{\i}, 1 baytl{\i}k uzunluk \"oneki ve ard{\i}ndan gelen \textbf{9+$N$ baytl{\i}k Evrensel DEOS \c{C}er\c{c}evesinden} olu\c{s}ur:
 
-Güncel mimaride Ethernet PHY/MAC arayüzü yalnızca \textbf{TCP kapalı} (\code{CONFIG\_NET\_TCP=n}) olarak tek bir deterministik Connected-UDP kanalı sunar:
-\begin{itemize}
-    \item \textbf{ROS 2 Köprü Arayüzü (Connected-UDP Port 5001, \code{DEOS\_TRANSPORT\_ETH\_ROS\_BRIDGE = 0x03}):} Gömülü Linux / Raspberry Pi otonom sürüş bilgisayarı üzerindeki \code{deos\_ros\_bridge} ile çift yönlü, düşük gecikmeli, datagram tabanlı haberleşme.
-\end{itemize}
-
-\textbf{Kaldırılan Arayüz Notu (Textual / Port 5000):} Önceki sürümlerde yer alan \code{DEOS\_TRANSPORT\_ETH\_TEXTUAL} (Port 5000) taşıyıcısı çalışma zamanından kaldırılmıştır. \code{DEOS\_NODE\_TEXTUAL} (\hex{01}) adres tablosunda rezerve olarak korunur; yerel operatör teşhis ve trafik izleme işlemleri artık \code{DEOS\_TRANSPORT\_USB\_CDC} (\hex{02}) User USB CDC ACM hattı üzerinden yürütülür.
-
-Ethernet bağlantısında fiziksel katman (L2) donanımsal 32-bit CRC (FCS) doğrulaması yaptığı ve UDP kendi checksum mekanizmasını barındırdığı için yazılımsal CRC16 hesaplamasına ve magic baytlara \textbf{ihtiyaç duyulmaz}.
-
-\section{ROS 2 Köprüsü Connected-UDP Arayüzü (Port 5001)}
-
-\subsection{Bağlantı Özellikleri}
-\begin{itemize}
-    \item \textbf{Protokol:} Connected-UDP Datagram (\code{SOCK\_DGRAM}, \code{zsock\_bind} + \code{zsock\_connect})
-    \item \textbf{Ana Kart (STM32) IP \& Port:} \code{192.168.1.10:5001}
-    \item \textbf{Hedef Eş (Raspberry Pi / ROS 2 Bridge) IP \& Port:} \code{192.168.1.20:5001}
-    \item \textbf{Mantıksal Düğüm:} \code{DEOS\_NODE\_ROS\_BRIDGE} (\hex{04})
-    \item \textbf{TX Zaman Aşımı (\code{SO\_SNDTIMEO}):} \code{50 ms} (Ethernet bağlantısı koptuğunda veya ARP geciktiğinde TX iş parçacığının süresiz bloklanmasını engeller).
-    \item \textbf{Canlılık ve Anti-Spoofing:} Her gelen datagram \code{deos\_frame\_decode()} ile tek seferde çözülür; Katman-1 kaynak doğrulamasından (\code{source == DEOS\_NODE\_ROS\_BRIDGE}) geçen her geçerli paket, komut içeriğine bakılmaksızın \code{AutonomyLinkMonitor} canlılık zaman damgasını tazeler.
-\end{itemize}
-
-\subsection{UDP Datagram Paket Yapısı}
-Her UDP datagramı, 1 baytlık uzunluk öneki ve ardından gelen \textbf{9+N baytlık Evrensel DEOS Çerçevesinden} (\code{ICD\_Core\_Architecture}) oluşur:
-
-\begin{table}[h]
-\centering
-\begin{tabular}{|c|c|c|}
-\hline
-\textbf{Length (1 Bayt)} & \textbf{DEOS Universal Header (9 Bayt)} & \textbf{DEOS Payload ($N$ Bayt, 0--60)} \\
-\hline
-$9 + N$ & \code{dst, src, prio, ver, class, svc, cmd, seq, len} & Dinamik Veri Baytları \\
-\hline
-\end{tabular}
-\end{table}
-
-\begin{itemize}
-    \item Toplam datagram boyutu: \code{Length + 1} bayttır ($10 \le \text{datagram\_len} \le 70$).
-    \item Alıcı (\code{EthUdpTransport::rx\_thread}), \code{rx\_len = rx\_buf[0]} değerini okur; \code{rx\_len >= 9} ve \code{received == rx\_len + 1} koşulunu sağlamayan datagramları \code{DEOS\_FAULT\_ETH\_FRAME\_DECODE\_ERR} ile reddeder ve \code{crc\_errors} istatistiğini artırır.
-\end{itemize}
-
-\section{Örnek Mesaj Anatomisi (PING Mesajı)}
-
-ROS 2 Bridge (\hex{04}) tarafından Main STM32 (\hex{03}) hedefine gönderilen bir PING datagramının bayt dizilimi (Toplam 14 Bayt):
-
-\begin{table}[h]
-\centering
+\begin{center}
 \small
-\begin{tabular}{|c|l|c|l|}
-\hline
-\textbf{Byte Indeksi} & \textbf{Alan} & \textbf{Örnek (Hex)} & \textbf{Açıklama} \\
-\hline
-\textbf{0}  & Length         & \hex{0D} & 13 Byte (9 Bayt Universal Header + 4 Bayt Payload) \\
-\textbf{1}  & destination    & \hex{03} & \code{DEOS\_NODE\_MAIN\_STM32} \\
-\textbf{2}  & source         & \hex{04} & \code{DEOS\_NODE\_ROS\_BRIDGE} \\
-\textbf{3}  & priority       & \hex{05} & \code{DEOS\_PRIO\_NETWORK} \\
-\textbf{4}  & version        & \hex{12} & Protokol Sürümü (v1.2) \\
-\textbf{5}  & message\_class & \hex{07} & \code{DEOS\_CLASS\_NETWORK} \\
-\textbf{6}  & service        & \hex{00} & \code{DEOS\_SERVICE\_SYSTEM} \\
-\textbf{7}  & command        & \hex{08} & \code{DEOS\_CMD\_SYSTEM\_PING} \\
-\textbf{8}  & sequence       & \hex{05} & Mesaj Sıra Numarası \\
-\textbf{9}  & payload\_len   & \hex{04} & Payload uzunluğu ($N = 4$) \\
-\textbf{10} & payload[0]     & \hex{45} & PING ID: 69 (Little-Endian LSB) \\
-\textbf{11} & payload[1]     & \hex{00} & PING ID \\
-\textbf{12} & payload[2]     & \hex{00} & PING ID \\
-\textbf{13} & payload[3]     & \hex{00} & PING ID (MSB) \\
-\hline
-\end{tabular}
-\end{table}
+\begin{tabularx}{\textwidth}{c c Y}
+\toprule
+\tblhead \textbf{Length (1 B)} & \textbf{DEOS Universal Header (9 B)} & \textbf{DEOS Payload ($N$ B, $0 \le N \le 60$)} \\
+\midrule
+$9 + N$ & \code{dst, src, prio, ver(0x20), class, svc, cmd, seq, len} & Little-Endian komuta \"ozel veri baytlar{\i} \\
+\bottomrule
+\end{tabularx}
+\end{center}
 
-\section{Referans İstemci Kodu (C++ ROS 2 Bridge -- UDP Port 5001)}
+\begin{itemize}
+    \item Toplam datagram uzunlu\u{g}u \code{Length + 1} baytt{\i}r ($10 \le \text{datagram\_len} \le 70$).
+    \item \code{rx\_len < 9} veya \code{received != rx\_len + 1} ko\c{s}ulunu sa\u{g}lamayan datagramlar \code{DEOS\_FAULT\_ETH\_FRAME\_DECODE\_ERR} (\hex{0086}) ile reddedilir.
+    \item Katman-1 anti-spoofing do\u{g}rulamas{\i}ndan (\code{source == DEOS\_NODE\_ROS\_BRIDGE}) ge\c{c}en her ge\c{c}erli datagram, komut i\c{c}eri\u{g}inden ba\u{g}{\i}ms{\i}z olarak \code{AutonomyLinkMonitor} canl{\i}l{\i}k zaman damgas{\i}n{\i} tazeler.
+\end{itemize}
 
-\begin{lstlisting}[style=cstyle]
-// deos_ros_bridge icerisindeki UDP transport ornegi (deos_frame_encode ile)
+\section{\"Ornek v2.0 Datagram Anatomisi (\code{MOTION / CMD\_VEL})}
+
+\code{ROS\_BRIDGE} (\hex{03}) taraf{\i}ndan \code{CAN\_BROADCAST} (\hex{FE}) hedefine g\"onderilen 4 baytl{\i}k ham \code{CMD\_VEL} datagram{\i} (Toplam 14 Bayt: \code{linear\_x = +1.500 m/s}, \code{angular\_z = -0.250 rad/s}):
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c l c Y}
+\toprule
+\tblhead \textbf{Bayt} & \textbf{Alan} & \textbf{Hex} & \textbf{A\c{c}{\i}klama} \\
+\midrule
+0 & \code{Length}         & \hex{0D} & 13 Byte (9 B Universal Header + 4 B Payload) \\
+1 & \code{destination}    & \hex{FE} & \code{DEOS\_NODE\_CAN\_BROADCAST} \\
+2 & \code{source}         & \hex{03} & \code{DEOS\_NODE\_ROS\_BRIDGE} \\
+3 & \code{priority}       & \hex{01} & \code{DEOS\_PRIO\_CRITICAL\_CONTROL} \\
+4 & \code{version}        & \hex{20} & Protokol S\"ur\"um\"u v2.0 \\
+5 & \code{message\_class} & \hex{00} & \code{DEOS\_CLASS\_SETPOINT} (yan{\i}ts{\i}z ak{\i}\c{s}) \\
+6 & \code{service}        & \hex{04} & \code{DEOS\_SERVICE\_MOTION} \\
+7 & \code{command}        & \hex{01} & \code{DEOS\_CMD\_MOTION\_CMD\_VEL} \\
+8 & \code{sequence}       & \hex{07} & Mesaj s{\i}ra numaras{\i} \\
+9 & \code{payload\_len}   & \hex{04} & 4 Byte \\
+10--11 & \code{linear\_x} & \hex{DC 05} & \code{+1500} $\times 0.001 = +1.500\text{ m/s}$ (int16 LE) \\
+12--13 & \code{angular\_z}& \hex{06 FF} & \code{-250} $\times 0.001 = -0.250\text{ rad/s}$ (int16 LE) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Referans C++ K\"opr\"u G\"onderim Kodu}
+\begin{lstlisting}[language=C++]
 uint8_t tx_buf[1 + DEOS_UNIVERSAL_HEADER_SIZE + DEOS_MAX_PAYLOAD_LEN];
-
 deos_message_t msg = {};
-msg.destination   = DEOS_NODE_TRACTION;      // 0x10
-msg.source        = DEOS_NODE_ROS_BRIDGE;    // 0x04
-msg.priority      = DEOS_PRIO_CONTROL;       // 0x02
-msg.version       = DEOS_PROTOCOL_VERSION;   // 0x12
-msg.message_class = DEOS_CLASS_COMMAND;      // 0x01
-msg.service       = DEOS_SERVICE_TRACTION;   // 0x01
-msg.command       = DEOS_CMD_TRACTION_SET_TARGET_SPEED; // 0x01
+msg.destination   = DEOS_NODE_CAN_BROADCAST;   // 0xFE
+msg.source        = DEOS_NODE_ROS_BRIDGE;      // 0x03
+msg.priority      = DEOS_PRIO_CRITICAL_CONTROL;// 1
+msg.version       = DEOS_PROTOCOL_VERSION;     // 0x20
+msg.message_class = DEOS_CLASS_SETPOINT;       // 0x0
+msg.service       = DEOS_SERVICE_MOTION;       // 0x04
+msg.command       = DEOS_CMD_MOTION_CMD_VEL;   // 0x01
 msg.sequence      = seq++;
-msg.payload_len   = sizeof(struct deos_traction_target_payload); // 4 B
+msg.payload_len   = sizeof(struct deos_motion_cmd_vel_payload); // 4 B
 
-// Payload: target_speed (uint16_t, 0.01 m/s) + target_accel (int16_t, 0.01 m/s^2)
-deos_put_u16_le(&msg.payload[0], 500U); // 5.00 m/s
-deos_put_i16_le(&msg.payload[2], 150);  // 1.50 m/s^2
+deos_put_i16_le(&msg.payload[0], 1500);  // +1.500 m/s
+deos_put_i16_le(&msg.payload[2], -250);  // -0.250 rad/s
 
 int frame_len = deos_frame_encode(&msg, tx_buf + 1, sizeof(tx_buf) - 1);
 if (frame_len > 0) {
-    tx_buf[0] = (uint8_t)frame_len; // 13 Byte (9 + 4)
-    sendto(udp_socket, tx_buf, (size_t)frame_len + 1U, 0,
-           (const struct sockaddr *)&stm32_addr, sizeof(stm32_addr));
+    tx_buf[0] = static_cast<uint8_t>(frame_len); // 13 B
+    sendto(udp_socket, tx_buf, static_cast<size_t>(frame_len) + 1U, 0,
+           reinterpret_cast<const struct sockaddr *>(&stm32_addr), sizeof(stm32_addr));
 }
 \end{lstlisting}
 

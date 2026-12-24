@@ -1,148 +1,83 @@
 \documentclass[a4paper,10pt]{article}
-
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage{geometry}
-\usepackage{booktabs}
-\usepackage{array}
-\usepackage{tabularx}
-\usepackage{longtable}
-\usepackage{listings}
-\usepackage{xcolor}
-\usepackage[hidelinks]{hyperref}
-\usepackage{amsmath}
-
-
-\geometry{
-    a4paper,
-    top=1.8cm,
-    bottom=1.8cm,
-    left=1.8cm,
-    right=1.8cm
-}
-
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{5pt}
-\renewcommand{\arraystretch}{1.18}
-
-
-\newcommand{\hex}[1]{\texttt{0x#1}}
-\newcommand{\code}[1]{\texttt{#1}}
-
-\title{\textbf{DEOS Brake Node \& Service ICD}\\
-\large Sürüm 1.3 -- Fren Düğümü (\hex{12}) ve Servisi (\hex{03})}
-\author{\textbf{Emir Arkalı} (\href{mailto:emirarkali07@gmail.com}{emirarkali07@gmail.com})\\DEOS -- Dokuz Eylül Otonom Sistemler}
-\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 24 Aralık 2026}
+\input{deos_icd_style.tex}
 
 \begin{document}
-\maketitle
+\deosdocsetup{DOC-ICD-NODE-BRK-012}{DEOS Brake ECU ICD}{BRAKE Servisi (\hex{07}) --- Fren Telemetrisi, Park Freni ve Parametreler}
 
-\begin{center}
-\small
-\begin{tabularx}{\textwidth}{ll lX}
-\toprule
-\textbf{Doküman Tipi:} & Interface Control Document (ICD) & \textbf{Doküman Kodu:} & \code{DOC-ICD-NODE-BRK-010} \\
-\textbf{Doküman Sürümü:} & Sürüm 1.3 & \textbf{Protokol Sürümü:} & v1.2 (\hex{12}) -- Medya Bağımsız \\
-\textbf{Yazar:} & Emir Arkalı (\texttt{emirarkali07@gmail.com}) & \textbf{Son Değiştiren:} & Emir Arkalı \\
-\textbf{İlk Yayın Tarihi:} & 28 Eylül 2026 & \textbf{Son Revizyon Tarihi:} & 24 Aralık 2026 \\
-\textbf{Durum:} & Yürürlükte / Onaylandı & \textbf{Taşıma / Kapsam:} & Brake Düğümü (\hex{12}) \& BRAKE Servisi (\hex{03}) \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\subsection*{Doküman Revizyon Geçmişi}
-\begin{center}
-\small
-\begin{tabularx}{\textwidth}{c c l X}
-\toprule
-\textbf{Revizyon} & \textbf{Tarih} & \textbf{Yazar / Değiştiren} & \textbf{Açıklama} \\
-\midrule
-v0.3 & 28 Eylül 2026 & Emir Arkalı & İlk taslak ve monolitik ICD v0.3 tanımı. \\
-v1.0 & 28 Eylül 2026 & Emir Arkalı & Fren alt sistemi bağımsız doküman revizyonu. \\
-v1.1 & 13 Ekim 2026 & Emir Arkalı & Sürüm 1.1 standardizasyonu, düğüm ve servis ayrımı netleştirildi, kurumsal üstveri eklendi. \\
-v1.2 & 26 Kasım 2026 & Emir Arkalı & Protokol v1.2 (\hex{12}) geçişi. \\
-v1.3 & 24 Aralık 2026 & Emir Arkalı & Fren hedef komutu \code{DEOS\_SERVICE\_MOTION} (\hex{09}) / \code{SET\_BRAKE (0x05)} altına taşındı; \code{CMD\_VEL (0x01)} dinleme desteği eklendi; eski \code{BRAKE 0x01} rezerve bırakıldı. \\
-\bottomrule
-\end{tabularx}
-\end{center}
-\vspace{0.8em}
-
-\section{Fren (Brake) Düğüm ve Servis Mimarisi}
-
-DEOS mimarisinde fren alt sistemi, hem donanımsal/mantıksal bir \textbf{Düğüm (Node)} hem de bu düğüm üzerinde çalışan birincil \textbf{Servis (Service)} olarak tanımlanır:
-
+\section{D\"u\u{g}\"um ve Servis Kimli\u{g}i}
 \begin{itemize}
-    \item \textbf{Mantıksal Düğüm (Node ID):} \code{DEOS\_NODE\_BRAKE} (\hex{12})
-    \item \textbf{Birincil Fonksiyonel Servis (Service ID):} \code{DEOS\_SERVICE\_BRAKE} (\hex{03})
-    \item \textbf{Desteklenen Ortak Servisler:} \code{DEOS\_SERVICE\_SYSTEM} (\hex{00}), \code{DEOS\_SERVICE\_CALIBRATION} (\hex{05}), \code{DEOS\_SERVICE\_DIAGNOSTIC} (\hex{06}), \code{DEOS\_SERVICE\_MOTION} (\hex{09})
+    \item \textbf{D\"u\u{g}\"um Adresi:} \code{DEOS\_NODE\_BRAKE} (\hex{12})
+    \item \textbf{Alan Servisi:} \code{DEOS\_SERVICE\_BRAKE} (\hex{07})
+    \item \textbf{Desteklenen Ortak Servisler:} \code{SYSTEM} (\hex{00}), \code{DIAGNOSTIC} (\hex{01}), \code{CALIBRATION} (\hex{02}), \code{PARAMETERS} (\hex{03}), \code{MOTION} (\hex{04})
 \end{itemize}
 
-\subsection{Gerçek Zamanlı Kontrol Komutları (Real-Time RX)}
-Eski \code{BRAKE 0x01} komut numarası rezerve bırakılmıştır; fren talebi \code{DEOS\_SERVICE\_MOTION} (\hex{09}) üzerinden alınır.
+S\"urekli frenleme talebi \code{DEOS\_SERVICE\_MOTION} (\hex{04}) alt{\i}ndaki \code{DEOS\_CMD\_MOTION\_BRAKE} (\hex{05}, \code{DEOS\_CLASS\_SETPOINT}) veya \code{CMD\_VEL} ile iletilir (bkz. \code{DOC-ICD-SRV-MOT-009}). \code{DEOS\_SERVICE\_BRAKE} yaln{\i}zca fren telemetrisini ve ayr{\i}k park freni komutunu tan{\i}mlar.
 
+\section{Komut Kay{\i}t Defteri (\code{DEOS\_SERVICE\_BRAKE = 0x07})}
 \begin{center}
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}p{2.3cm} X}
+\small
+\begin{tabularx}{\textwidth}{c l c c Y}
 \toprule
-\textbf{Değişken Adı} & \textbf{Sınıf \& Servis} & \textbf{Komut ID} & \textbf{Ölçek} & \textbf{Fonksiyonel Görev} \\
+\tblhead \textbf{Cmd} & \textbf{Sembol} & \textbf{S{\i}n{\i}f} & \textbf{Boyut} & \textbf{A\c{c}{\i}klama} \\
 \midrule
-\code{linear\_x}, \code{angular\_z} & COMMAND (0x1) MOTION (0x09) & 0x01 (CMD\_VEL) & \code{int16}: 0.001 m/s, 0.001 rad/s & \code{CAN\_BROADCAST (0xFE)} üzerinden ham araç hızı hedefi (yavaşlama/harmanlama bilgisi). \\
-\code{target\_brake\_demand}, \code{target\_deceleration} & COMMAND (0x1) MOTION (0x09) & 0x05 (SET\_BRAKE) & \code{uint16}: 0.01 \%, \code{int16}: 0.01 m/s$^2$ & Ham fren talebi (\%0--100) ve hedef yavaşlama ivmesi (E-Stop dahil). \\
-\code{brake\_control\_mode} & COMMAND (0x1) BRAKE (0x03) & 0x04 (SET\_MODE) & Enum & Fren komutunun hangi modda icra edileceğini belirler (Yüzde, İvme, Basınç). \\
-\code{target\_park\_brake} & COMMAND (0x1) BRAKE (0x03) & 0x05 (SET\_PARK) & Enum & Elektronik Park Freni (EPB) ve rampada dur-kalk kilit desteği. \\
-\code{brake\_prefill\_cmd} & COMMAND (0x1) BRAKE (0x03) & 0x06 (SET\_PREFILL) & Boolean & Balata boşluğunu diske sıfırlayarak reaksiyon süresini kısaltır. \\
-\code{SET\_STATE (SAFE/FAULT)} & COMMAND (0x1) SYSTEM (0x00) & 0x02 (SET\_STATE) & \code{uint8}: 0x05 / 0x06 & Acil durumda freni tam sıkar; güvenlik kilidi uygular. \\
+\hex{01} & \code{DEOS\_CMD\_BRAKE\_STATUS}   & \code{REQUEST} / \code{STATUS} & 0 B $\rightarrow$ 9 B & Anl{\i}k fren akt\"uat\"or telemetrisi (\code{RESPONSE}: \code{[res, 9 B]}). Periyodik ve \code{ON\_CHANGE} abonelik destekler. \\
+\hex{02} & \code{DEOS\_CMD\_BRAKE\_SET\_PARK}& \code{COMMAND} & 1 B & Park frenini \c{c}eker veya b{\i}rak{\i}r $\rightarrow$ \code{RESPONSE [res]}. \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-\subsection{Fren Durum Telemetrisi (STATUS)}
+\section{Tel-Seviyesi Payload Yap{\i}lar{\i} (Little-Endian)}
 
-\code{DEOS\_CMD\_BRAKE\_GET\_STATUS (0x02)} komutuna karşılık dönen veya periyodik yayınlanan veri yapısı:
-
+\subsection{\hex{01} --- \code{deos\_brake\_status\_payload} (9 Byte)}
 \begin{center}
-\begin{tabular}{c c c l}
+\small
+\begin{tabularx}{\textwidth}{c c c c Y}
 \toprule
-\textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{Alan} \\
+\tblhead \textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{\"Ol\c{c}ek} & \textbf{Alan ve A\c{c}{\i}klama} \\
 \midrule
-0 & 2 byte & uint16\_t & Current Position (0.01 mm) \\
-2 & 2 byte & uint16\_t & Actuator Force (1 N) \\
-4 & 2 byte & uint16\_t & Motor Current (0.1 A) \\
-6 & 2 byte & int16\_t  & Chassis Long. Accel (0.01 m/s$^2$) \\
-8 & 1 byte & uint8\_t  & Brake System Active (0: Idle, 1: Active) \\
-9 & 1 byte & uint8\_t  & Park Brake State (0: Released, 1: Engaged) \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\subsection{Çapraz Sistem Dinamik Telemetrisi (Emniyet ve Kayma Algılama)}
-\begin{itemize}
-    \item \textbf{current\_vehicle\_speed} (0x10): Araç durmadan mekanik park kilidinin atmasını donanımsal olarak engeller.
-    \item \textbf{traction\_wheel\_slip\_state} (0x10): Kilitlenme sezildiğinde fren aktüatörüne kaba ABS gevşetmesi uygular.
-    \item \textbf{chassis\_longitudinal\_accel} (0x03): Fren kontrol döngüsünde ivme kapalı çevrim geri besleme girdisi sağlar.
-\end{itemize}
-
-\subsection{Fren Konfigürasyon Parametreleri}
-\begin{center}
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.8cm} >{\raggedright\arraybackslash}p{3cm} >{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{2.2cm} X}
-\toprule
-\textbf{Parametre} & \textbf{ID} & \textbf{Tip} & \textbf{Ölçek} & \textbf{Açıklama} \\
-\midrule
-PID\_KP/KI/KD & \hex{0001-03} & uint16\_t & 0.01 & Fren pozisyon/basınç kapalı çevrim kazançları. \\
-MIN\_POSITION & \hex{0010} & uint16\_t & 0.01 mm & Balatanın mekanik tam serbest kalma sıfır konumu. \\
-MAX\_POSITION & \hex{0011} & uint16\_t & 0.01 mm & Balatanın azami basma strok sınırı. \\
-CURRENT\_LIMIT & \hex{0012} & uint16\_t & 0.1 A & Aktüatör motorunun termal koruma akım tavanı. \\
-SLEW\_RATE\_LIMIT & \hex{0013} & uint16\_t & 0.01 \%/ms & Mekanik dişli şoklarını önleyen maksimum basma hızı. \\
-CMD\_TIMEOUT\_MS & \hex{0014} & uint16\_t & 1 ms & İletişim koptuğunda acil duruş frenine geçme gecikmesi. \\
-KISS\_POINT\_OFFSET & \hex{0015} & uint16\_t & 0.01 mm/mV & Balatanın diske temas ettiği boşluksuz sıfır noktası. \\
-MAX\_FORCE\_LIMIT & \hex{0016} & uint16\_t & 1N / 0.1bar & Mekanik aşırı yük koruma kuvvet tavanı. \\
+0 & 2 B & \code{uint16\_t} & $0.01\text{ mm}$   & \code{current\_position} --- Akt\"uat\"or strok pozisyonu. \\
+2 & 2 B & \code{uint16\_t} & $1\text{ N}$       & \code{actuator\_force} --- Uygulanan fren kuvveti. \\
+4 & 2 B & \code{int16\_t}  & $0.1\text{ A}$     & \code{motor\_current} --- \.{I}\c{s}aretli akt\"uat\"or ak{\i}m{\i}. \\
+6 & 2 B & \code{int16\_t}  & $0.01\text{ m/s}^2$& \code{chassis\_longitudinal\_accel} --- Boylamsal ivme. \\
+8 & 1 B & \code{uint8\_t}  & Bitmask            & \code{flags}: \code{b0=BRAKE\_ACTIVE}, \code{b1=PARK\_ENGAGED}. \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-\section{Kalibrasyon Prosedürleri}
-Fren sistemi \code{DEOS\_SERVICE\_CALIBRATION (0x05)} servisini kullanır.
+\subsection{\hex{02} --- \code{deos\_brake\_park\_payload} (1 Byte)}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c c c Y}
+\toprule
+\tblhead \textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{Alan ve A\c{c}{\i}klama} \\
+\midrule
+0 & 1 B & \code{uint8\_t} & \code{target\_park\_brake}: \hex{00} B{\i}rak (\textit{Release}), \hex{01} \c{C}ek (\textit{Engage}). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Brake Parametreleri (\code{DEOS\_SERVICE\_PARAMETERS = 0x03})}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c l c Y}
+\toprule
+\tblhead \textbf{Param ID} & \textbf{Sembol} & \textbf{Tip} & \textbf{A\c{c}{\i}klama} \\
+\midrule
+\hex{0001}--\hex{0003} & \code{BRAKE\_PID\_KP / KI / KD} & \code{float32} & Fren pozisyon/kuvvet PID katsay{\i}lar{\i} \\
+\hex{0010}--\hex{0011} & \code{MIN\_POSITION / MAX\_POSITION} & \code{uint16\_t} & Strok limitleri ($0.01\text{ mm}$) \\
+\hex{0012} & \code{BRAKE\_CURRENT\_LIMIT} & \code{uint16\_t} & Ak{\i}m limiti ($0.1\text{ A}$) \\
+\hex{0013} & \code{BRAKE\_SLEW\_RATE\_LIMIT} & \code{uint16\_t} & Pozisyon de\u{g}i\c{s}im h{\i}z{\i} limiti \\
+\hex{0014} & \code{BRAKE\_CMD\_TIMEOUT\_MS} & \code{uint16\_t} & Fail-safe komut zaman a\c{s}{\i}m{\i} (ms) \\
+\hex{0015} & \code{BRAKE\_KISS\_POINT\_OFFSET} & \code{uint16\_t} & Balata temas noktas{\i} ofseti ($0.01\text{ mm}$) \\
+\hex{0016} & \code{BRAKE\_MAX\_FORCE\_LIMIT} & \code{uint16\_t} & Azami kuvvet limiti ($1\text{ N}$) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Ar{\i}za Kodlar{\i} ve Kalibrasyon Rutinleri}
 \begin{itemize}
-    \item \textbf{Fren:} Balata temas noktası akım sıçraması okuması ile tespit edilir. Kaliper açıkken dara (Tare) alınır.
+    \item \textbf{Fault Aral{\i}\u{g}{\i}:} \hex{0300}--\hex{0305} (\code{CMD\_TIMEOUT}, \code{PRESSURE\_SENSOR\_FAULT}, \code{ACTUATOR\_STALL}, \code{OVERCURRENT}, \code{ENDSTOP\_FAULT}, \code{LOW\_PRESSURE}).
+    \item \textbf{Kalibrasyon Rutinleri:} \hex{30} (\code{TARE}), \hex{31} (\code{KISS\_POINT}), \hex{32} (\code{FULL}).
 \end{itemize}
 
 \end{document}

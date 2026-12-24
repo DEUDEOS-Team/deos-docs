@@ -1,172 +1,86 @@
 \documentclass[a4paper,10pt]{article}
-
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage{geometry}
-\usepackage{booktabs}
-\usepackage{array}
-\usepackage{tabularx}
-\usepackage{longtable}
-\usepackage{listings}
-\usepackage{xcolor}
-\usepackage[hidelinks]{hyperref}
-\usepackage{amsmath}
-
-
-\geometry{
-    a4paper,
-    top=1.8cm,
-    bottom=1.8cm,
-    left=1.8cm,
-    right=1.8cm
-}
-
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{5pt}
-\renewcommand{\arraystretch}{1.18}
-
-
-\lstdefinestyle{cstyle}{
-    language={[ANSI]C},
-    basicstyle=\ttfamily\small,
-    keywordstyle=\bfseries,
-    commentstyle=\itshape,
-    numbers=left,
-    numberstyle=\tiny,
-    numbersep=7pt,
-    frame=single,
-    breaklines=true,
-    showstringspaces=false,
-    tabsize=4
-}
-
-\newcommand{\hex}[1]{\texttt{0x#1}}
-\newcommand{\code}[1]{\texttt{#1}}
-
-\title{\textbf{DEOS Traction Node \& Service ICD}\\
-\large Sürüm 1.3 -- Çekiş Düğümü (\hex{10}) ve Servisi (\hex{01})}
-\author{\textbf{Emir Arkalı} (\href{mailto:emirarkali07@gmail.com}{emirarkali07@gmail.com})\\DEOS -- Dokuz Eylül Otonom Sistemler}
-\date{İlk Yayın: 28 Eylül 2026 \quad | \quad Son Revizyon: 24 Aralık 2026}
+\input{deos_icd_style.tex}
 
 \begin{document}
-\maketitle
+\deosdocsetup{DOC-ICD-NODE-TRAC-010}{DEOS Traction ECU ICD}{TRACTION Servisi (\hex{05}) --- Tahrik Telemetrisi, Tork Limiti ve Parametreler}
 
-\begin{center}
-\small
-\begin{tabularx}{\textwidth}{ll lX}
-\toprule
-\textbf{Doküman Tipi:} & Interface Control Document (ICD) & \textbf{Doküman Kodu:} & \code{DOC-ICD-NODE-TRAC-008} \\
-\textbf{Doküman Sürümü:} & Sürüm 1.3 & \textbf{Protokol Sürümü:} & v1.2 (\hex{12}) -- Medya Bağımsız \\
-\textbf{Yazar:} & Emir Arkalı (\texttt{emirarkali07@gmail.com}) & \textbf{Son Değiştiren:} & Emir Arkalı \\
-\textbf{İlk Yayın Tarihi:} & 28 Eylül 2026 & \textbf{Son Revizyon Tarihi:} & 24 Aralık 2026 \\
-\textbf{Durum:} & Yürürlükte / Onaylandı & \textbf{Taşıma / Kapsam:} & Traction Düğümü (\hex{10}) \& TRACTION Servisi (\hex{01}) \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\subsection*{Doküman Revizyon Geçmişi}
-\begin{center}
-\small
-\begin{tabularx}{\textwidth}{c c l X}
-\toprule
-\textbf{Revizyon} & \textbf{Tarih} & \textbf{Yazar / Değiştiren} & \textbf{Açıklama} \\
-\midrule
-v0.3 & 28 Eylül 2026 & Emir Arkalı & İlk taslak ve monolitik ICD v0.3 tanımı. \\
-v1.0 & 28 Eylül 2026 & Emir Arkalı & Tahrik alt sistemi bağımsız doküman revizyonu. \\
-v1.1 & 13 Ekim 2026 & Emir Arkalı & Sürüm 1.1 standardizasyonu, düğüm ve servis ayrımı netleştirildi, kurumsal üstveri eklendi. \\
-v1.2 & 26 Kasım 2026 & Emir Arkalı & Protokol v1.2 (\hex{12}) geçişi; Python binding komut ID'leri C ICD ile hizalandı. \\
-v1.3 & 24 Aralık 2026 & Emir Arkalı & Hız komutları \code{DEOS\_SERVICE\_MOTION} (\hex{09}) altına taşındı (\code{CMD\_VEL 0x01}, \code{SET\_LINEAR\_VEL 0x02}); \code{SET\_GEAR (0x04)} kaldırıldı; hız alanları işaretli \code{int16\_t} (\code{0.001 m/s}) olarak güncellendi. \\
-\bottomrule
-\end{tabularx}
-\end{center}
-\vspace{0.8em}
-
-\section{Tahrik (Traction) Düğüm ve Servis Mimarisi}
-
-DEOS mimarisinde tahrik/çekiş alt sistemi, hem donanımsal/mantıksal bir \textbf{Düğüm (Node)} hem de bu düğüm üzerinde çalışan birincil \textbf{Servis (Service)} olarak tanımlanır:
-
+\section{D\"u\u{g}\"um ve Servis Kimli\u{g}i}
 \begin{itemize}
-    \item \textbf{Mantıksal Düğüm (Node ID):} \code{DEOS\_NODE\_TRACTION} (\hex{10})
-    \item \textbf{Birincil Fonksiyonel Servis (Service ID):} \code{DEOS\_SERVICE\_TRACTION} (\hex{01})
-    \item \textbf{Desteklenen Ortak Servisler:} \code{DEOS\_SERVICE\_SYSTEM} (\hex{00}), \code{DEOS\_SERVICE\_CALIBRATION} (\hex{05}), \code{DEOS\_SERVICE\_DIAGNOSTIC} (\hex{06}), \code{DEOS\_SERVICE\_MOTION} (\hex{09})
-\end{itemize} 
-
-\subsection{Gerçek Zamanlı Kontrol Komutları (Real-Time RX)}
-
-Aşağıdaki komutlar Traction ECU'nun ağdan anlık olarak alması gereken komutları tanımlar.
-Eski \code{TRACTION 0x01} ve \code{TRACTION 0x04 (SET\_GEAR)} komut numaraları rezerve bırakılmıştır; geri sürüş negatif \code{linear\_x} değeri ile iletilir.
-
-\begin{center}
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}p{2.3cm} >{\raggedright\arraybackslash}p{2.3cm} X}
-\toprule
-\textbf{Değişken Adı} & \textbf{Sınıf \& Servis} & \textbf{Komut ID} & \textbf{Ölçek \& Birim} & \textbf{Fonksiyonel Görev} \\
-\midrule
-\code{linear\_x}, \code{angular\_z} & COMMAND (0x1) MOTION (0x09) & 0x01 (CMD\_VEL) & \code{int16}: 0.001 m/s, 0.001 rad/s & \code{deos\_ros\_bridge} ham \code{/cmd\_vel} yayını (\code{CAN\_BROADCAST 0xFE}); negatif hız geri yönü belirtir. \\
-\code{linear\_x}, \code{target\_accel} & COMMAND (0x1) MOTION (0x09) & 0x02 (SET\_LINEAR\_VEL) & \code{int16}: 0.001 m/s, 0.01 m/s$^2$ & Tek-eksen referans hız ve ileri besleme ivmesi (test / doğrudan hız kontrolü). \\
-\code{dynamic\_torque\_limit} & COMMAND (0x1) TRACTION (0x01) & 0x05 (SET\_TORQUE) & \code{uint16}: 0.01 \% & Sürüş moduna göre anlık motor tork tavanı sınırlandırması. \\
-\code{SET\_STATE (SAFE/FAULT)} & COMMAND (0x1) SYSTEM (0x00) & 0x02 (SET\_STATE) & \code{uint8}: 0x05 / 0x06 & Donanımsal PWM'i \%0'a çeker, motor akımını keser. \\
-\code{brake\_system\_active} & STATUS (0x2) BRAKE (0x03) & 0x02 (GET\_STATUS) & 0:Boşta 1:Aktif & Fren basılıyken gaz referansını derhal sıfırlar (Fren-Gaz Kilidi). \\
-\bottomrule
-\end{tabularx}
-\end{center}
-
-\subsection{Traction Durum Telemetrisi (STATUS)}
-
-\code{DEOS\_CMD\_TRACTION\_GET\_STATUS (0x02)} komutuna karşılık veya periyodik olarak yayınlanan \code{STATUS (0x02)} mesajının veri yapısı aşağıdaki gibidir (10 byte Little-Endian):
-
-\begin{center}
-\begin{tabular}{c c c l}
-\toprule
-\textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{Alan} \\
-\midrule
-0 & 2 byte & int16\_t  & Current Speed (0.001 m/s, işaretli: $<$0 geri) \\
-2 & 2 byte & uint16\_t & Motor Current (0.1 A) \\
-4 & 2 byte & int16\_t  & Inverter Temperature (0.1 $^\circ$C) \\
-6 & 2 byte & int16\_t  & Motor Temperature (0.1 $^\circ$C) \\
-8 & 1 byte & uint8\_t  & Reserved (\hex{00}, eski vites alanı) \\
-9 & 1 byte & uint8\_t  & Wheel Slip State (0: Normal, 1: Slipping) \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-\subsection{BMS Dinamik Güç Koruması (Çapraz Telemetri)}
-Traction node'u, BMS'den gelen şu yayınları (0x20) dinleyerek kendi sınırlarını dinamik olarak ayarlar:
-\begin{itemize}
-    \item \code{bms\_battery\_soc}: SoC > \%95 olduğunda rejeneratif freni derhal kapatır.
-    \item \code{bms\_max\_discharge\_current}: Çekiş (tahrik) akım tavanı.
-    \item \code{bms\_max\_charge\_current}: Rejeneratif şarj akımı tavanı.
+    \item \textbf{D\"u\u{g}\"um Adresi:} \code{DEOS\_NODE\_TRACTION} (\hex{10})
+    \item \textbf{Alan Servisi:} \code{DEOS\_SERVICE\_TRACTION} (\hex{05})
+    \item \textbf{Desteklenen Ortak Servisler:} \code{SYSTEM} (\hex{00}), \code{DIAGNOSTIC} (\hex{01}), \code{CALIBRATION} (\hex{02}), \code{PARAMETERS} (\hex{03}), \code{MOTION} (\hex{04})
 \end{itemize}
 
-\section{Traction Konfigürasyon Parametreleri}
+Y\"uksek frekansl{\i} h{\i}z/ivme s\"ur\"u\c{s} referanslar{\i} \code{DEOS\_SERVICE\_MOTION} (\hex{04}) \"uzerinden (\code{CMD\_VEL} veya \code{LINEAR\_VEL}, \code{DEOS\_CLASS\_SETPOINT}) al{\i}n{\i}r (bkz. \code{DOC-ICD-SRV-MOT-009}). \code{DEOS\_SERVICE\_TRACTION} yaln{\i}zca tahrik telemetrisini ve ayr{\i}k y\"onetim komutlar{\i}n{\i} bar{\i}nd{\i}r{\i}r.
 
-Aşağıdaki parametreler \code{CLASS\_CONFIG (0x6)}, \code{SERVICE\_TRACTION (0x01)} üzerinden konfigüre edilir.
-
+\section{Komut Kay{\i}t Defteri (\code{DEOS\_SERVICE\_TRACTION = 0x05})}
 \begin{center}
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.8cm} >{\raggedright\arraybackslash}p{3cm} >{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{2.2cm} X}
+\small
+\begin{tabularx}{\textwidth}{c l c c Y}
 \toprule
-\textbf{Parametre} & \textbf{ID} & \textbf{Tip} & \textbf{Ölçek} & \textbf{Açıklama} \\
+\tblhead \textbf{Cmd} & \textbf{Sembol} & \textbf{S{\i}n{\i}f} & \textbf{Boyut} & \textbf{A\c{c}{\i}klama} \\
 \midrule
-PID\_KP & \hex{0001} & uint16\_t & 0.01 & Hız takip döngüsü oransal kazancı. \\
-PID\_KI & \hex{0002} & uint16\_t & 0.01 & Hız takip döngüsü integral kazancı. \\
-PID\_KD & \hex{0003} & uint16\_t & 0.01 & Hız takip döngüsü türev kazancı. \\
-MAX\_CURRENT & \hex{0010} & uint16\_t & 0.1 A & Maksimum motor faz akım tavanı. \\
-MAX\_SPEED & \hex{0011} & uint16\_t & 0.01 m/s & İzin verilen azami araç sürati. \\
-ACCEL\_LIMIT & \hex{0012} & uint16\_t & 0.01 m/s² & Azami ivmelenme rampa sınırı (Slew-rate). \\
-CMD\_TIMEOUT\_MS & \hex{0013} & uint16\_t & 1 ms & Otonom komut kesilme emniyet süresi. \\
-POLE\_PAIRS & \hex{0014} & uint8\_t & 1 & BLDC motor kutup çifti sayısı. \\
-GEAR\_RATIO & \hex{0015} & uint16\_t & 0.01 & Aktarma organı redüktör tahvil oranı. \\
-WHEEL\_CIRCUM\_MM & \hex{0020} & uint16\_t & 1 mm & Tekerlek dinamik yuvarlanma çevresi. \\
-REGEN\_CUTOFF\_SPD & \hex{0022} & uint16\_t & 0.01 m/s & Rejen frenin kapatılacağı alt hız eşiği. \\
+\hex{01} & \code{DEOS\_CMD\_TRACTION\_STATUS} & \code{REQUEST} / \code{STATUS} & 0 B $\rightarrow$ 10 B & Anl{\i}k tahrik telemetrisi (\code{RESPONSE}: \code{[res, 10 B]}). Periyodik ve \code{ON\_CHANGE} abonelik destekler. \\
+\hex{02} & \code{DEOS\_CMD\_TRACTION\_SET\_TORQUE\_LIMIT} & \code{COMMAND} & 2 B & Azami tork s{\i}n{\i}r{\i}n{\i} belirler $\rightarrow$ \code{RESPONSE [res]}. \\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-\section{Traction Kalibrasyon ve Donanım İşlemleri}
-Traction kalibrasyonu \code{DEOS\_SERVICE\_CALIBRATION (0x05)} servisi üzerinden yürütülür:
+\section{Tel-Seviyesi Payload Yap{\i}lar{\i} (Little-Endian)}
+
+\subsection{\hex{01} --- \code{deos\_traction\_status\_payload} (10 Byte)}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c c c c Y}
+\toprule
+\tblhead \textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{\"Ol\c{c}ek} & \textbf{Alan ve A\c{c}{\i}klama} \\
+\midrule
+0 & 2 B & \code{int16\_t} & $0.001\text{ m/s}$ & \code{current\_speed} --- \.{I}leri pozitif, geri negatif (mm/s). \\
+2 & 2 B & \code{int16\_t} & $0.1\text{ A}$      & \code{motor\_current} --- \.{I}\c{s}aretli: pozitif s\"ur\"u\c{s}, negatif rejeneratif frenleme. \\
+4 & 2 B & \code{int16\_t} & $0.1^\circ\text{C}$& \code{inverter\_temp} --- \.{I}nvert\"or s{\i}cakl{\i}\u{g}{\i}. \\
+6 & 2 B & \code{int16\_t} & $0.1^\circ\text{C}$& \code{motor\_temp} --- Motor sarg{\i} s{\i}cakl{\i}\u{g}{\i}. \\
+8 & 1 B & \code{uint8\_t} & Bitmask            & \code{flags}: \code{b0=WHEEL\_SLIP}, \code{b1=REGEN\_ACTIVE}, \code{b2=TORQUE\_LIMITED}. \\
+9 & 1 B & \code{uint8\_t} & $1\text{ \%}$      & \code{torque\_limit\_pct} --- Aktif tork k{\i}s{\i}t{\i} (\code{0..100 \%}). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{\hex{02} --- \code{deos\_traction\_torque\_limit\_payload} (2 Byte)}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c c c c Y}
+\toprule
+\tblhead \textbf{Offset} & \textbf{Boyut} & \textbf{Tip} & \textbf{\"Ol\c{c}ek} & \textbf{Alan ve A\c{c}{\i}klama} \\
+\midrule
+0 & 2 B & \code{uint16\_t} & $0.01\text{ \%}$ & \code{torque\_limit} --- \code{0..10000} (\%0.00 -- \%100.00). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Traction Parametreleri (\code{DEOS\_SERVICE\_PARAMETERS = 0x03})}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{c l c Y}
+\toprule
+\tblhead \textbf{Param ID} & \textbf{Sembol} & \textbf{Tip} & \textbf{A\c{c}{\i}klama} \\
+\midrule
+\hex{0001}--\hex{0003} & \code{TRACTION\_PID\_KP / KI / KD} & \code{float32}  & H{\i}z kontrolc\"us\"u PID kazanc{\i} \\
+\hex{0010} & \code{TRACTION\_MAX\_CURRENT}     & \code{uint16\_t} & Azami motor ak{\i}m{\i} ($0.1\text{ A}$) \\
+\hex{0011} & \code{TRACTION\_MAX\_SPEED}       & \code{uint16\_t} & Azami ara\c{c} h{\i}z{\i} ($0.001\text{ m/s}$) \\
+\hex{0012} & \code{TRACTION\_ACCEL\_LIMIT}     & \code{uint16\_t} & Azami ivme ($0.01\text{ m/s}^2$) \\
+\hex{0013} & \code{TRACTION\_CMD\_TIMEOUT\_MS} & \code{uint16\_t} & Fail-safe komut zaman a\c{s}{\i}m{\i} (ms) \\
+\hex{0014} & \code{TRACTION\_POLE\_PAIRS}      & \code{uint8\_t}  & Motor kutup \c{c}ifti say{\i}s{\i} \\
+\hex{0015} & \code{TRACTION\_GEAR\_RATIO}      & \code{float32}   & Red\"ukt\"or \c{c}evrim oran{\i} \\
+\hex{0020} & \code{TRACTION\_WHEEL\_CIRCUM\_MM}& \code{uint16\_t} & Tekerlek \c{c}evresi (mm) \\
+\hex{0022} & \code{TRACTION\_REGEN\_CUTOFF\_SPD}& \code{uint16\_t}& Rejeneratif fren kesme h{\i}z{\i} ($0.001\text{ m/s}$) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Ar{\i}za Kodlar{\i} ve Kalibrasyon Rutinleri}
 \begin{itemize}
-    \item \textbf{Gaz Sıfır Gerilim Ofseti:} STM32 gaz PWM'ini \%0 yapar; RC filtre ve op-amp tampon çıkışındaki analog gerilim okunarak sıfır ofseti EEPROM'a kaydedilir (High-Pedal kilidini önler).
-    \item \textbf{Dinamik Yuvarlanma Çevresi:} 10 metrelik test odometrisi.
-    \item \textbf{Donanım:} Optokuplörler (6N137, PC817), 159.15 Hz RC filtre ve MCP6002 tampon ile 0–5V DC dönüştürücü kullanılır.
+    \item \textbf{Fault Aral{\i}\u{g}{\i}:} \hex{0100}--\hex{0106} (\code{CMD\_TIMEOUT}, \code{INVERTER\_FAULT}, \code{OVERCURRENT}, \code{MOTOR\_OVERTEMP}, \code{INVERTER\_OVERTEMP}, \code{SPEED\_SENSOR\_FAULT}).
+    \item \textbf{Kalibrasyon Rutinleri:} \hex{10} (\code{THROTTLE\_ZERO}), \hex{11} (\code{WHEEL\_CIRCUM}).
 \end{itemize}
 
 \end{document}
